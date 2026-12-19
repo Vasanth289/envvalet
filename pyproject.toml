@@ -1,6 +1,6 @@
 [project]
 name = "keyhush"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "MCP server that lets AI agents read and edit .env files and dotfiles with every secret value masked."
 readme = "README.md"
 license = "MIT"
@@ -9,7 +9,7 @@ authors = [{ name = "Vasanth289" }]
 requires-python = ">=3.11"
 keywords = ["mcp", "dotenv", "secrets", "ai-agents", "redaction", "security"]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 3 - Alpha",
     "Environment :: Console",
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",

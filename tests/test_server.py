@@ -167,3 +167,14 @@ async def test_write_example_refuses_existing_and_odd_outputs(project):
     )
     assert err1 and "already exists" in t1
     assert err2 and ".env-style" in t2
+
+
+def test_set_command_variants(monkeypatch, tmp_path):
+    from keyhush import server
+
+    target = tmp_path / ".env"
+    monkeypatch.setattr(server.shutil, "which", lambda name: None)
+    monkeypatch.setattr(server, "_installed_from_index", lambda: True)
+    assert server.set_command("K", target).startswith("uvx keyhush set K --file ")
+    monkeypatch.setattr(server, "_installed_from_index", lambda: False)
+    assert "-m keyhush set K --file" in server.set_command("K", target)

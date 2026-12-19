@@ -2,7 +2,9 @@
 
 Let AI agents read and edit your `.env` files without seeing your secrets.
 
-> **Status: in development.** Not yet published. See [SPEC.md](SPEC.md) for the design.
+<!-- mcp-name: io.github.vasanth289/keyhush -->
+
+See [SPEC.md](https://github.com/Vasanth289/keyhush/blob/main/SPEC.md) for the design.
 
 When a coding agent reads a `.env` file, every API key and password in it is sent to the model provider. keyhush is an [MCP](https://modelcontextprotocol.io) server that gives agents a safe way in: every secret value comes back masked, and agents can add, remove and rename keys but never write a secret. You type real values yourself with `keyhush set`.
 
@@ -32,13 +34,13 @@ Supported: Claude Code, Claude Desktop, Cursor, VS Code (Copilot) and Codex. Res
 Agents can't write secret values. When one is needed, the agent adds the key and gives you a command to run in your own terminal:
 
 ```sh
-keyhush set OPENAI_API_KEY --file .env           # prompts with hidden input
-op read op://vault/item/key | keyhush set OPENAI_API_KEY --file .env --stdin
+uvx keyhush set OPENAI_API_KEY --file .env           # prompts with hidden input
+op read op://vault/item/key | uvx keyhush set OPENAI_API_KEY --file .env --stdin
 ```
 
 ## What it doesn't do
 
-keyhush gives agents a safe path and tells them to use it. It can't stop an agent that reads the file another way, such as `cat .env` in a shell. See [SECURITY.md](SECURITY.md).
+keyhush gives agents a safe path and tells them to use it. It can't stop an agent that reads the file another way, such as `cat .env` in a shell. See [SECURITY.md](https://github.com/Vasanth289/keyhush/blob/main/SECURITY.md).
 
 ## Contributing
 
@@ -46,4 +48,4 @@ This project is maintained by one person and doesn't accept pull requests. Bug r
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/Vasanth289/keyhush/blob/main/LICENSE)

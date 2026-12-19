@@ -126,7 +126,7 @@ keyhush --version
 3. **Read tools** — `read_file`, `list_keys`, `compare_files`; server `instructions`. *(done)*
 4. **Write tools and CLI** — `add_key`, `remove_key`, `rename_key`, `set_value`, `edit_file`, `write_example`, `request_secret`, `keyhush set`. *(done)*
 5. **Install** — `keyhush install` / `uninstall` for the five agents above. *(done; Cursor's format follows community docs, as its own docs couldn't be checked)*
-6. **Release 0.1.0** — README with demo, PyPI, MCP Registry, make the repo public. When running from `uvx`, make `request_secret` return `uvx keyhush set …` instead of the cached interpreter's path.
+6. **Release 0.1.0** — release workflow (PyPI trusted publishing, MCP Registry, GitHub Release), `server.json`, `request_secret` returns `uvx keyhush set …` for PyPI installs. Then: PyPI trusted publisher, make the repo public, tag `v0.1.0`.
 
 ## 10. Open questions
 

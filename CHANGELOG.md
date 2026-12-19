@@ -4,6 +4,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-19
+
 ### Added
 
 - `keyhush install` / `keyhush uninstall`: register keyhush with Claude Code, Claude Desktop, Cursor, VS Code (Copilot) and Codex, keeping their other servers.

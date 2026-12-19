@@ -4,6 +4,7 @@ Every tool returns masked data or an error message; none returns a secret value.
 Write tools are added in milestone 4 (see SPEC.md).
 """
 
+import importlib.metadata
 import inspect
 import os
 import re
@@ -99,13 +100,23 @@ def _quote_arg(arg: str) -> str:
     return f'"{arg}"' if os.name == "nt" else shlex.quote(arg)
 
 
+def _installed_from_index() -> bool:
+    """True when keyhush came from PyPI, not from a local folder (which records a URL)."""
+    try:
+        return importlib.metadata.distribution("keyhush").read_text("direct_url.json") is None
+    except importlib.metadata.PackageNotFoundError:
+        return False
+
+
 def set_command(key: str, p: Path) -> str:
     """The command the user types to set a secret, for the keyhush this server runs."""
     installed = shutil.which("keyhush")
     own_env = Path(sys.prefix).resolve()
     if installed and own_env not in Path(installed).resolve().parents:
-        parts = ["keyhush"]
-    else:  # running from a uvx cache or a virtualenv: call this exact interpreter
+        parts = ["keyhush"]  # installed separately and on PATH
+    elif _installed_from_index():
+        parts = ["uvx", "keyhush"]  # the usual setup: agents run `uvx keyhush`
+    else:  # running from local source (development): call this exact interpreter
         parts = [sys.executable, "-m", "keyhush"]
     cmd = " ".join(_quote_arg(a) for a in [*parts, "set", key, "--file", str(p)])
     if os.name == "nt" and cmd.startswith('"'):
