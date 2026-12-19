@@ -5,6 +5,11 @@ Write tools are added in milestone 4 (see SPEC.md).
 """
 
 import inspect
+import os
+import re
+import shlex
+import shutil
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
@@ -14,8 +19,17 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from keyhush import __version__
-from keyhush.files import FileKind, UnsupportedFileError, classify, read_text, resolve
+from keyhush import __version__, editor
+from keyhush.editor import EditError
+from keyhush.files import (
+    FileKind,
+    UnsupportedFileError,
+    classify,
+    read_document,
+    read_text,
+    resolve,
+    write_atomic,
+)
 from keyhush.fingerprint import Fingerprinter
 from keyhush.masker import MaskResult, mask
 from keyhush.parser import parse
@@ -36,6 +50,9 @@ FilePath = Annotated[
     str, Field(description="Path to the file. Use an absolute path; '~' is expanded.")
 ]
 _READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+_WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
+_DESTRUCTIVE = ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=False)
+Key = Annotated[str, Field(description="The key (variable) name, e.g. OPENAI_API_KEY.")]
 _KIND_LABEL = {
     FileKind.SECRETS: "secrets file: every value is masked except PORT, HOST, DEBUG, "
     "LOG_LEVEL, NODE_ENV, ENVIRONMENT and TZ",
@@ -51,6 +68,49 @@ def _load(path: str, fp: Fingerprinter) -> tuple[Path, FileKind, MaskResult]:
     except (UnsupportedFileError, FileNotFoundError, ValueError) as exc:
         raise ToolError(str(exc)) from None
     return p, kind, mask(parse(text), kind, fp)
+
+
+def _open_for_edit(path: str, create: bool = False) -> tuple[Path, FileKind, str, bool]:
+    """(path, kind, text, has_bom); a missing file is empty when create is True."""
+    p = resolve(path)
+    try:
+        kind = classify(p)
+        if create and not p.exists():
+            if not p.parent.is_dir():
+                raise FileNotFoundError(f"No such folder: {p.parent}")
+            return p, kind, "", False
+        text, bom = read_document(p)
+    except (UnsupportedFileError, FileNotFoundError, ValueError) as exc:
+        raise ToolError(str(exc)) from None
+    return p, kind, text, bom
+
+
+def _save(p: Path, kind: FileKind, old: str, new: str, bom: bool) -> None:
+    try:
+        editor.guard(old, new, kind)
+    except EditError as exc:
+        raise ToolError(str(exc)) from None
+    write_atomic(p, new, bom)
+
+
+def _quote_arg(arg: str) -> str:
+    if re.fullmatch(r"[A-Za-z0-9_./:\\=@%+-]+", arg):
+        return arg
+    return f'"{arg}"' if os.name == "nt" else shlex.quote(arg)
+
+
+def set_command(key: str, p: Path) -> str:
+    """The command the user types to set a secret, for the keyhush this server runs."""
+    installed = shutil.which("keyhush")
+    own_env = Path(sys.prefix).resolve()
+    if installed and own_env not in Path(installed).resolve().parents:
+        parts = ["keyhush"]
+    else:  # running from a uvx cache or a virtualenv: call this exact interpreter
+        parts = [sys.executable, "-m", "keyhush"]
+    cmd = " ".join(_quote_arg(a) for a in [*parts, "set", key, "--file", str(p)])
+    if os.name == "nt" and cmd.startswith('"'):
+        cmd = "& " + cmd  # PowerShell needs & to run a quoted program path
+    return cmd
 
 
 def _key_row(k) -> dict:
@@ -115,6 +175,145 @@ def create_server(fp: Fingerprinter | None = None) -> MCPServer:
                 {"key": k, "a": a[k][0], "b": b[k][0]} for k in both if a[k] != b[k]
             ],
         }
+
+    def tool(annotations: ToolAnnotations) -> Callable[[Callable], Callable]:
+        def register(fn: Callable) -> Callable:
+            return server.tool(annotations=annotations, description=inspect.cleandoc(fn.__doc__))(
+                fn
+            )
+
+        return register
+
+    def edit(fn: Callable[[], str]) -> str:
+        try:
+            return fn()
+        except EditError as exc:
+            raise ToolError(str(exc)) from None
+
+    @tool(_WRITE)
+    def add_key(
+        path: FilePath,
+        key: Key,
+        comment: Annotated[
+            str | None, Field(description="Optional one-line comment written above the key.")
+        ] = None,
+        after_key: Annotated[
+            str | None, Field(description="Insert after this key; default is the end.")
+        ] = None,
+    ) -> str:
+        """Add a key with an empty value to a .env or shell rc file (creating the file if
+        needed). Secret values are never set through keyhush: after adding a key that needs
+        one, call request_secret and give the user the command it returns.
+        """
+        p, kind, text, bom = _open_for_edit(path, create=True)
+        new = edit(lambda: editor.add_key(text, key, kind, comment, after_key))
+        _save(p, kind, text, new, bom)
+        return f"Added {key} with an empty value to {p}."
+
+    @tool(_DESTRUCTIVE)
+    def remove_key(path: FilePath, key: Key) -> str:
+        """Remove a key and its value from a .env or shell rc file. Commented-out copies of
+        the key are left alone.
+        """
+        p, kind, text, bom = _open_for_edit(path)
+        new, n = edit(lambda: editor.remove_key(text, key))
+        _save(p, kind, text, new, bom)
+        return f"Removed {key} from {p}" + (f" ({n} occurrences)." if n > 1 else ".")
+
+    @tool(_WRITE)
+    def rename_key(
+        path: FilePath,
+        old_key: Annotated[str, Field(description="The current key name.")],
+        new_key: Annotated[str, Field(description="The new key name.")],
+    ) -> str:
+        """Rename a key in a .env or shell rc file. Its value is kept unchanged."""
+        p, kind, text, bom = _open_for_edit(path)
+        new = edit(lambda: editor.rename_key(text, old_key, new_key))
+        _save(p, kind, text, new, bom)
+        return f"Renamed {old_key} to {new_key} in {p}."
+
+    @tool(_WRITE)
+    def set_value(
+        path: FilePath,
+        key: Key,
+        value: Annotated[str, Field(description="The new value, unquoted.")],
+    ) -> str:
+        """Set the value of a key that isn't secret, adding the key if missing. In .env files
+        only PORT, HOST, DEBUG, LOG_LEVEL, NODE_ENV, ENVIRONMENT and TZ can be set; in shell rc
+        files, any key whose name and value don't look secret. For secrets, call
+        request_secret instead. keyhush adds quotes where needed.
+        """
+        p, kind, text, bom = _open_for_edit(path, create=True)
+        new = edit(lambda: editor.set_value(text, key, value, kind))
+        _save(p, kind, text, new, bom)
+        return f"Set {key} in {p}."
+
+    @tool(_WRITE)
+    def edit_file(
+        path: FilePath,
+        old_text: Annotated[
+            str, Field(description="Exact text to replace, copied from read_file's output.")
+        ],
+        new_text: Annotated[str, Field(description="The replacement text.")],
+    ) -> str:
+        """Replace text in a .env or shell rc file, like a find-and-replace on what read_file
+        shows. Use it for changes the key tools don't cover: comments, PATH, aliases,
+        non-secret values. old_text must appear exactly once in read_file's output (leave out
+        its '# keyhush:' header line) and must not overlap a masked value. new_text can't
+        contain a masked value or a new secret; for secrets use request_secret.
+        """
+        p, kind, text, bom = _open_for_edit(path)
+        new = edit(lambda: editor.edit_view(text, old_text, new_text, kind, fp))
+        _save(p, kind, text, new, bom)
+        return f"Edited {p}."
+
+    @tool(_WRITE)
+    def write_example(
+        path: FilePath,
+        output: Annotated[
+            str | None,
+            Field(description="Where to write it; default is .env.example next to the file."),
+        ] = None,
+        overwrite: Annotated[
+            bool, Field(description="Replace the output file if it exists.")
+        ] = False,
+    ) -> str:
+        """Write a .env.example from a .env file: same keys, comments and order, every value
+        empty. Comments that contain a secret, and lines that aren't assignments, are left out.
+        """
+        p, kind, text, _bom = _open_for_edit(path)
+        if kind is not FileKind.SECRETS:
+            raise ToolError("write_example works on .env files only.")
+        out = resolve(output) if output else p.with_name(".env.example")
+        try:
+            if classify(out) is not FileKind.SECRETS:
+                raise UnsupportedFileError("")
+        except UnsupportedFileError:
+            raise ToolError(f"The output must be a .env-style file, not '{out.name}'.") from None
+        if out == p:
+            raise ToolError("The output can't be the file itself.")
+        if out.exists() and not overwrite:
+            raise ToolError(f"{out} already exists. Pass overwrite=true to replace it.")
+        write_atomic(out, editor.make_example(text, kind))
+        return f"Wrote {out}."
+
+    @tool(_READ_ONLY)
+    def request_secret(path: FilePath, key: Key) -> str:
+        """Get the command the user runs in their own terminal to type a secret value into a
+        file. Changes nothing. Show the command to the user; the value is typed with hidden
+        input and never passes through the chat. Afterwards, list_keys shows the key as
+        'masked'. Never ask the user to paste a secret into the chat instead.
+        """
+        p = resolve(path)
+        try:
+            classify(p)
+            editor.check_key(key)
+        except (UnsupportedFileError, EditError) as exc:
+            raise ToolError(str(exc)) from None
+        return (
+            "Ask the user to run this in their own terminal (not through you). It asks for "
+            f"the value with hidden input and writes it to the file:\n\n    {set_command(key, p)}"
+        )
 
     return server
 

@@ -1,5 +1,8 @@
 """Which files keyhush handles, and reading them safely."""
 
+import os
+import stat
+import tempfile
 from enum import Enum
 from pathlib import Path
 
@@ -49,14 +52,41 @@ def resolve(path: str) -> Path:
 
 def read_text(path: Path) -> str:
     """Read a supported file as text. Never returns undecodable or oversized content."""
+    return read_document(path)[0]
+
+
+def read_document(path: Path) -> tuple[str, bool]:
+    """Return (text, has_bom). Raises for missing, oversized or non-UTF-8 files."""
     if not path.is_file():
         raise FileNotFoundError(f"No such file: {path}")
     data = path.read_bytes()
     if len(data) > MAX_BYTES:
         raise ValueError(f"{path.name} is larger than {MAX_BYTES} bytes; keyhush won't read it.")
-    if data.startswith(b"\xef\xbb\xbf"):
+    bom = data.startswith(b"\xef\xbb\xbf")
+    if bom:
         data = data[3:]
     try:
-        return data.decode("utf-8")
+        return data.decode("utf-8"), bom
     except UnicodeDecodeError:
         raise ValueError(f"{path.name} isn't valid UTF-8 text; keyhush won't read it.") from None
+
+
+def newline_of(text: str) -> str:
+    return "\r\n" if "\r\n" in text else "\n"
+
+
+def write_atomic(path: Path, text: str, bom: bool = False) -> None:
+    """Replace path's content in one step, keeping its permissions (new files get 0600)."""
+    data = (b"\xef\xbb\xbf" if bom else b"") + text.encode("utf-8")
+    mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o600
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".keyhush-tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise

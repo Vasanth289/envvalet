@@ -69,6 +69,7 @@ All tools take file paths (absolute, or relative to the server's working directo
 | `remove_key(path, key)` | write | Removes the key's line(s), including a multi-line value. |
 | `rename_key(path, old, new)` | write | Renames, keeping the value untouched. |
 | `set_value(path, key, value)` | write | Only for allowlisted keys. Refused for everything else, with the `request_secret` hint. |
+| `edit_file(path, old_text, new_text)` | write | Find-and-replace on the masked view, applied to the real file. `old_text` must occur once in `read_file`'s output and not overlap a masked value; `new_text` can't hold a mask marker, a known token or a URL password. For PATH, aliases, comments and other non-secret text. |
 | `write_example(path, output?)` | write | Writes `.env.example` (default) with every value emptied, comments and order kept. Refuses to overwrite unless `overwrite=true`. |
 | `request_secret(path, key)` | none | Changes nothing. Returns the exact command for the user to type, e.g. `uvx keyhush set OPENAI_API_KEY --file /abs/path/.env`. |
 
@@ -82,6 +83,7 @@ The server sends MCP `instructions` on connect: never read `.env` and rc files d
 - **Atomic.** Write to a temp file in the same folder, then `os.replace`. Keep the original file's permissions.
 - **Guards.** Refuse any value or comment containing `<masked`. Refuse invalid key names (`^[A-Za-z_][A-Za-z0-9_]*$`). Refuse duplicates on add.
 - **No value ever travels through the model** except allowlisted ones in `set_value`.
+- **One guard on every result.** After any tool edit, the whole file is parsed again; the write is refused if any assignment the policy treats as secret holds a value the file didn't already contain. This catches partial edits (e.g. replacing just `NEW_KEY=` with `NEW_KEY=hunter2`).
 
 ## 5. User CLI
 
@@ -122,9 +124,9 @@ keyhush --version
 1. **Setup** — project, CI, license, docs skeleton. *(done)*
 2. **Core** — round-trip dotenv/shell parser, classifier, masker, fingerprint; thorough tests. *(done)*
 3. **Read tools** — `read_file`, `list_keys`, `compare_files`; server `instructions`. *(done)*
-4. **Write tools and CLI** — `add_key`, `remove_key`, `rename_key`, `set_value`, `write_example`, `request_secret`, `keyhush set`.
+4. **Write tools and CLI** — `add_key`, `remove_key`, `rename_key`, `set_value`, `edit_file`, `write_example`, `request_secret`, `keyhush set`. *(done)*
 5. **Install** — `keyhush install` for the five agents above.
-6. **Release 0.1.0** — README with demo, PyPI, MCP Registry, make the repo public.
+6. **Release 0.1.0** — README with demo, PyPI, MCP Registry, make the repo public. When running from `uvx`, make `request_secret` return `uvx keyhush set …` instead of the cached interpreter's path.
 
 ## 10. Open questions
 

@@ -109,3 +109,61 @@ async def test_missing_file(project):
     err, text = await call(tmp, "read_file", path=str(tmp / "nope" / ".env"))
     assert err
     assert "No such file" in text
+
+
+async def call_many(tmp_path, *calls):
+    params = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "keyhush"],
+        env={"KEYHUSH_HOME": str(tmp_path / "khome")},
+    )
+    results = []
+    async with stdio_client(params) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            for tool, args in calls:
+                r = await session.call_tool(tool, args)
+                results.append((r.is_error, "".join(c.text for c in r.content)))
+    return results
+
+
+async def test_write_tools_flow(project):
+    tmp, secret = project
+    env = str(tmp / ".env")
+    results = await call_many(
+        tmp,
+        ("add_key", {"path": env, "key": "STRIPE_KEY", "comment": "billing", "after_key": "PORT"}),
+        ("set_value", {"path": env, "key": "STRIPE_KEY", "value": "sk_test_abc"}),
+        ("request_secret", {"path": env, "key": "STRIPE_KEY"}),
+        ("set_value", {"path": env, "key": "PORT", "value": "9090"}),
+        ("rename_key", {"path": env, "old_key": "DB_PASSWORD", "new_key": "DATABASE_PASSWORD"}),
+        ("remove_key", {"path": env, "key": "NEW_KEY"}),
+        ("edit_file", {"path": env, "old_text": "# OLD=", "new_text": "# LEGACY="}),
+        ("edit_file", {"path": env, "old_text": "PORT=9090", "new_text": "PORT=9091"}),
+        ("write_example", {"path": env, "overwrite": True}),
+    )
+    errors = [i for i, (err, _) in enumerate(results) if err]
+    assert errors == [1], results  # only the secret set_value is refused
+    assert "request_secret" in results[1][1]
+    assert "set STRIPE_KEY --file" in results[2][1]
+    text = (tmp / ".env").read_text(encoding="utf-8")
+    assert text == (
+        "PORT=9091\n# billing\nSTRIPE_KEY=\n"
+        f"OPENAI_API_KEY={secret}\nDATABASE_PASSWORD=hunter2\n# LEGACY=x\n"
+    )
+    example = (tmp / ".env.example").read_text(encoding="utf-8")
+    assert (
+        example == "PORT=\n# billing\nSTRIPE_KEY=\nOPENAI_API_KEY=\nDATABASE_PASSWORD=\n# LEGACY=\n"
+    )
+
+
+async def test_write_example_refuses_existing_and_odd_outputs(project):
+    tmp, _ = project
+    env = str(tmp / ".env")
+    (err1, t1), (err2, t2) = await call_many(
+        tmp,
+        ("write_example", {"path": env}),
+        ("write_example", {"path": env, "output": str(tmp / "main.py")}),
+    )
+    assert err1 and "already exists" in t1
+    assert err2 and ".env-style" in t2

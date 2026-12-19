@@ -2,9 +2,14 @@
 
 `keyhush` with no command runs the MCP server on stdio, which is what agents launch.
 Nothing but MCP protocol messages may be written to stdout in that mode.
+
+`keyhush set` is for the user, in their own terminal: it reads a secret with hidden input
+and writes it to the file, so the value never passes through an agent.
 """
 
 import argparse
+import getpass
+import sys
 
 from keyhush import __version__
 
@@ -17,13 +22,71 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"keyhush {__version__}")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("serve", help="run the MCP server on stdio (the default)")
+    s = sub.add_parser(
+        "set",
+        help="type a secret value into a file, with hidden input",
+        description="Set KEY's value in FILE. The value is read with hidden input (or from "
+        "stdin with --stdin) and never printed.",
+    )
+    s.add_argument("key", metavar="KEY")
+    s.add_argument("--file", required=True, metavar="FILE", help="the .env or shell rc file")
+    s.add_argument(
+        "--stdin",
+        action="store_true",
+        help="read the value from stdin, e.g. `op read op://vault/item/field | keyhush set ...`",
+    )
     return parser
+
+
+def _read_value(key: str, from_stdin: bool) -> str:
+    if from_stdin:
+        value = sys.stdin.read()
+        if value.endswith("\r\n"):
+            return value[:-2]
+        return value[:-1] if value.endswith("\n") else value
+    if not sys.stdin.isatty():
+        raise SystemExit("keyhush: no terminal to prompt in; pipe the value in with --stdin.")
+    return getpass.getpass(f"Value for {key} (input hidden): ")
+
+
+def cmd_set(key: str, file: str, from_stdin: bool) -> int:
+    from keyhush import editor
+    from keyhush.files import UnsupportedFileError, classify, read_document, resolve, write_atomic
+    from keyhush.fingerprint import Fingerprinter
+
+    path = resolve(file)
+    try:
+        kind = classify(path)
+        editor.check_key(key)
+        text, bom = read_document(path) if path.exists() else ("", False)
+    except (UnsupportedFileError, editor.EditError, ValueError) as exc:
+        print(f"keyhush: {exc}", file=sys.stderr)
+        return 2
+    if not path.parent.is_dir():
+        print(f"keyhush: no such folder: {path.parent}", file=sys.stderr)
+        return 2
+
+    try:
+        value = _read_value(key, from_stdin)
+    except KeyboardInterrupt:
+        print("\nkeyhush: cancelled, nothing written.", file=sys.stderr)
+        return 130
+    if not value:
+        print("keyhush: empty value, nothing written.", file=sys.stderr)
+        return 1
+
+    existed = bool(editor.active(text, key))
+    write_atomic(path, editor.set_value(text, key, value, kind, secret=True), bom)
+    verb = "Replaced" if existed else "Set"
+    print(f"{verb} {key} in {path} (fingerprint {Fingerprinter()(value)}).")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    if args.command in (None, "serve"):
-        from keyhush.server import run
+    if args.command == "set":
+        return cmd_set(args.key, args.file, args.stdin)
+    from keyhush.server import run
 
-        run()
+    run()
     return 0

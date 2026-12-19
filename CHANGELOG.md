@@ -6,6 +6,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Write tools: `add_key`, `remove_key`, `rename_key`, `set_value` (non-secret keys only), `edit_file` (find-and-replace on the masked view), `write_example`, and `request_secret`, which returns the command for the user to type a secret in.
+- `keyhush set KEY --file PATH`: type a secret with hidden input, or pipe it in with `--stdin`.
+- Every write is atomic, keeps the file's line endings, BOM and permissions, and is refused if it would add a secret value.
 - Read tools: `read_file` (masked view), `list_keys`, `compare_files`.
 - Masking: every value in .env files except a minimal allowlist; secret-looking values in shell rc files; known token formats and URL passwords anywhere.
 - Project setup: MCP server skeleton with agent instructions, CLI entry point, CI on Windows, macOS and Linux.

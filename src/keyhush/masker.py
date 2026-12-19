@@ -33,17 +33,32 @@ class KeyInfo:
 
 
 @dataclass
+class Segment:
+    """A piece of the masked view and the span of the original text it stands for.
+
+    Unmasked segments are exact copies of the original, so positions map one to one.
+    """
+
+    start: int
+    end: int
+    text: str
+    masked: bool
+
+
+@dataclass
 class MaskResult:
     text: str
     keys: list[KeyInfo]
     masked_count: int
+    segments: list[Segment]
 
 
 def mask_token(fp: str, type_: str | None = None) -> str:
     return f"<masked:{type_} fp:{fp}>" if type_ else f"<masked fp:{fp}>"
 
 
-def _is_secret(a: Assignment, kind: FileKind) -> bool:
+def is_secret(a: Assignment, kind: FileKind) -> bool:
+    """Whether the file's policy treats this assignment's value as secret."""
     if kind is FileKind.SECRETS:
         return a.key.upper() not in ALLOWLIST
     return (
@@ -64,6 +79,15 @@ def _url_with_only_password_secret(value: str) -> tuple[int, int] | None:
     return matches[0].start("pw"), matches[0].end("pw")
 
 
+def with_trailing_text(text: str, a: Assignment) -> Assignment:
+    """Text after a closing quote that isn't a comment is part of the value in shell syntax
+    (A='x'y means "xy"), so it is treated as part of it."""
+    trailing = _trailing_text(text, a.end)
+    if not trailing:
+        return a
+    return replace(a, value=a.value + trailing, end=a.end + len(trailing), quote="'")
+
+
 def _trailing_text(text: str, pos: int) -> str:
     """Non-comment text between pos and the end of its line ("" if none)."""
     nl = text.find("\n", pos)
@@ -72,8 +96,11 @@ def _trailing_text(text: str, pos: int) -> str:
     return "" if not stripped or stripped.startswith("#") else rest
 
 
-def _scan_shown_text(text: str, fp: Fingerprinter) -> tuple[str, int]:
-    """Mask known tokens and URL passwords inside text that is otherwise shown."""
+def _scan_shown_text(text: str, base: int, fp: Fingerprinter) -> list[Segment]:
+    """Split shown text into segments, masking known tokens and URL passwords in it.
+
+    base is text's offset in the original document.
+    """
     spans: list[tuple[int, int, str]] = [
         (s, e, mask_token(fp(text[s:e]), t)) for s, e, t in detect.find_tokens(text)
     ]
@@ -81,17 +108,18 @@ def _scan_shown_text(text: str, fp: Fingerprinter) -> tuple[str, int]:
         s, e = m.span("pw")
         if not any(s < ee and e > ss for ss, ee, _ in spans):
             spans.append((s, e, mask_token(fp(text[s:e]))))
-    if not spans:
-        return text, 0
-    out, last = [], 0
+    segments: list[Segment] = []
+    last = 0
     for s, e, rep in sorted(spans):
         if s < last:  # overlapping matches: the earlier one already covers it
             continue
-        out.append(text[last:s])
-        out.append(rep)
+        if s > last:
+            segments.append(Segment(base + last, base + s, text[last:s], masked=False))
+        segments.append(Segment(base + s, base + e, rep, masked=True))
         last = e
-    out.append(text[last:])
-    return "".join(out), len(spans)
+    if last < len(text):
+        segments.append(Segment(base + last, base + len(text), text[last:], masked=False))
+    return segments
 
 
 def mask(doc: Document, kind: FileKind, fp: Fingerprinter) -> MaskResult:
@@ -101,16 +129,12 @@ def mask(doc: Document, kind: FileKind, fp: Fingerprinter) -> MaskResult:
     keys: list[KeyInfo] = []
 
     for a in doc.assignments:
-        # Text after a closing quote that isn't a comment is part of the value in shell
-        # syntax (A='x'y means "xy"), so it is masked along with it.
-        trailing = _trailing_text(text, a.end)
-        if trailing:
-            a = replace(a, value=a.value + trailing, end=a.end + len(trailing), quote="'")
+        a = with_trailing_text(text, a)
         if a.value == "":
             keys.append(KeyInfo(a.key, a.line, "empty", None, None, a.commented))
             continue
         type_ = detect.token_type(a.value)
-        if not _is_secret(a, kind):
+        if not is_secret(a, kind):
             # Shown in clear; pass 2 still masks tokens and URL passwords inside it.
             keys.append(KeyInfo(a.key, a.line, "clear", type_, fp(a.value), a.commented))
             continue
@@ -132,16 +156,16 @@ def mask(doc: Document, kind: FileKind, fp: Fingerprinter) -> MaskResult:
         for start, end, _line in doc.other_lines:
             replacements.append((start, end, "<masked line>"))
 
-    out: list[str] = []
+    segments: list[Segment] = []
     last = 0
-    count = len(replacements)
     for start, end, rep in sorted(replacements):
-        shown, n = _scan_shown_text(text[last:start], fp)
-        out.append(shown)
-        count += n
-        out.append(rep)
+        segments += _scan_shown_text(text[last:start], last, fp)
+        segments.append(Segment(start, end, rep, masked=True))
         last = end
-    shown, n = _scan_shown_text(text[last:], fp)
-    out.append(shown)
-    count += n
-    return MaskResult("".join(out), keys, count)
+    segments += _scan_shown_text(text[last:], last, fp)
+    return MaskResult(
+        "".join(seg.text for seg in segments),
+        keys,
+        sum(seg.masked for seg in segments),
+        segments,
+    )

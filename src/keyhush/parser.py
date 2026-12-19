@@ -22,6 +22,7 @@ _DQ_ESCAPES = {"n": "\n", "r": "\r", "t": "\t", '"': '"', "\\": "\\", "$": "$", 
 @dataclass
 class Assignment:
     key: str
+    key_start: int  # offset of the key's first character
     value: str  # the value as a program would read it (quotes removed, escapes decoded)
     start: int  # span of the value's source text, quotes included
     end: int
@@ -38,9 +39,15 @@ class Document:
     assignments: list[Assignment] = field(default_factory=list)
     # (start, end, line) of lines that are not blank, a comment or an assignment
     other_lines: list[tuple[int, int, int]] = field(default_factory=list)
+    # (start, end, line) of comment lines that aren't commented-out assignments
+    comment_lines: list[tuple[int, int, int]] = field(default_factory=list)
 
     def keys(self) -> list[str]:
         return [a.key for a in self.assignments if not a.commented]
+
+
+def line_start(text: str, pos: int) -> int:
+    return text.rfind("\n", 0, pos) + 1
 
 
 def _line_end(text: str, pos: int) -> int:
@@ -52,7 +59,7 @@ def _line_end(text: str, pos: int) -> int:
     return end
 
 
-def _next_line(text: str, pos: int) -> int:
+def next_line(text: str, pos: int) -> int:
     nl = text.find("\n", pos)
     return len(text) if nl == -1 else nl + 1
 
@@ -104,6 +111,7 @@ def parse(text: str) -> Document:
             doc.assignments.append(
                 Assignment(
                     key=m.group("key"),
+                    key_start=m.start("key"),
                     value=value,
                     start=vstart,
                     end=vend,
@@ -115,11 +123,13 @@ def parse(text: str) -> Document:
                 )
             )
             line = end_line
-            pos = _next_line(text, vend)
+            pos = next_line(text, vend)
         else:
             stripped = content.strip()
-            if stripped and not stripped.startswith("#"):
+            if stripped.startswith("#"):
+                doc.comment_lines.append((pos, eol, line))
+            elif stripped:
                 doc.other_lines.append((pos, eol, line))
-            pos = _next_line(text, pos)
+            pos = next_line(text, pos)
         line += 1
     return doc
