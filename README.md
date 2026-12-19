@@ -2,7 +2,7 @@
 
 Let AI agents read and edit your `.env` files without seeing your secrets.
 
-<!-- mcp-name: io.github.vasanth289/keyhush -->
+<!-- mcp-name: io.github.Vasanth289/keyhush -->
 
 See [SPEC.md](https://github.com/Vasanth289/keyhush/blob/main/SPEC.md) for the design.
 

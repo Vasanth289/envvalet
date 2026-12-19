@@ -4,6 +4,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-19
+
+### Fixed
+
+- MCP Registry name: `io.github.Vasanth289/keyhush`. The registry matches the GitHub owner's case, so 0.1.0 couldn't be listed there. No code changes.
+
 ## [0.1.0] - 2026-12-19
 
 ### Added

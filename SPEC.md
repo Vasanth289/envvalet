@@ -101,7 +101,7 @@ keyhush --version
 
 - Published to PyPI as `keyhush`; agents launch it with `uvx keyhush` (no clone, no virtualenv).
 - `keyhush install` detects installed agents and registers keyhush with each, keeping other entries: Claude Code (`claude mcp add -s user`, or `~/.claude.json` without the CLI), Claude Desktop (Windows, macOS), Cursor (`~/.cursor/mcp.json`), VS Code (the Copilot config `~/.copilot/mcp-config.json`, VS Code's recommended place for new servers), Codex (`~/.codex/config.toml`). It shows the plan and asks first (`--yes`, `--dry-run`, `--agent`), and `keyhush uninstall` reverses it. Agents launch the absolute path of `uvx`, since GUI apps may not inherit the shell's PATH. A config it can't parse safely (e.g. JSON with comments) is left untouched and the entry is printed to add by hand.
-- Listed in the official MCP Registry (`server.json`, `mcp-name: io.github.vasanth289/keyhush` in the README).
+- Listed in the official MCP Registry (`server.json`, `mcp-name: io.github.Vasanth289/keyhush` in the README).
 - Releases: a git tag triggers GitHub Actions, which builds and publishes to PyPI with trusted publishing (no API token), then to the MCP Registry.
 
 ## 7. Cross-platform rules
