@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Changed
+
+- Package summary and keywords now use the words people search for on PyPI ("agent secrets", "MCP secrets", "API keys").
+
 ## [0.1.1] - 2026-12-19
 
 ### Fixed

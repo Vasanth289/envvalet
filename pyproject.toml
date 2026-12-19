@@ -1,13 +1,17 @@
 [project]
 name = "keyhush"
 version = "0.1.1"
-description = "MCP server that lets AI agents read and edit .env files and dotfiles with every secret value masked."
+description = "Agent secrets masking: MCP server that hides API keys and secrets in .env files and dotfiles from AI agents (Claude Code, Cursor, Codex)."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Vasanth289" }]
 requires-python = ">=3.11"
-keywords = ["mcp", "dotenv", "secrets", "ai-agents", "redaction", "security"]
+keywords = [
+    "mcp", "mcp-server", "mcp secrets", "agent secrets", "ai-agents", "agent",
+    "secrets", "secret", "secret-masking", "api-keys", "dotenv", "env",
+    "dotfiles", "redaction", "security", "llm", "claude", "cursor", "codex", "key hush",
+]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
