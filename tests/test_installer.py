@@ -4,7 +4,7 @@ import tomllib
 
 import pytest
 
-from keyhush.installer import Env, Launch, run_command
+from envvalet.installer import Env, Launch, run_command
 
 UVX = "/opt/uv/uvx"
 
@@ -35,7 +35,7 @@ def install(env, *ids, action="install", source=None):
     return code, "\n".join(lines)
 
 
-ENTRY = {"command": UVX, "args": ["keyhush"]}
+ENTRY = {"command": UVX, "args": ["envvalet"]}
 
 
 def test_detects_nothing(tmp_path):
@@ -52,7 +52,7 @@ def test_cursor_keeps_other_servers_and_is_idempotent(tmp_path):
     code, out = install(env)
     assert code == 0 and "Cursor" in out and "added" in out
     data = json.loads(cfg.read_text())
-    assert data == {"mcpServers": {"other": {"command": "x"}, "keyhush": ENTRY}, "keep": 1}
+    assert data == {"mcpServers": {"other": {"command": "x"}, "envvalet": ENTRY}, "keep": 1}
     assert "already installed" in install(env)[1]
     code, out = install(env, action="uninstall")
     assert "removed" in out
@@ -64,7 +64,7 @@ def test_vscode_copilot_config_is_typed(tmp_path):
     code, _ = install(env)
     assert code == 0
     data = json.loads((tmp_path / ".copilot" / "mcp-config.json").read_text())
-    assert data["mcpServers"]["keyhush"] == {"type": "stdio", **ENTRY}
+    assert data["mcpServers"]["envvalet"] == {"type": "stdio", **ENTRY}
 
 
 def test_codex_toml_add_update_remove(tmp_path):
@@ -75,14 +75,14 @@ def test_codex_toml_add_update_remove(tmp_path):
     assert install(env)[0] == 0
     data = tomllib.loads(cfg.read_text())
     assert data["model"] == "x" and data["mcp_servers"]["other"] == {"command": "o"}
-    assert data["mcp_servers"]["keyhush"] == ENTRY
+    assert data["mcp_servers"]["envvalet"] == ENTRY
     code, out = install(env, source=str(tmp_path / "src"))
     assert "updated" in out
-    args = tomllib.loads(cfg.read_text())["mcp_servers"]["keyhush"]["args"]
-    assert args[0] == "--from" and args[-1] == "keyhush"
+    args = tomllib.loads(cfg.read_text())["mcp_servers"]["envvalet"]["args"]
+    assert args[0] == "--from" and args[-1] == "envvalet"
     install(env, action="uninstall")
     data = tomllib.loads(cfg.read_text())
-    assert "keyhush" not in data["mcp_servers"] and data["mcp_servers"]["other"]
+    assert "envvalet" not in data["mcp_servers"] and data["mcp_servers"]["other"]
 
 
 def test_claude_code_prefers_cli(tmp_path):
@@ -95,10 +95,10 @@ def test_claude_code_prefers_cli(tmp_path):
         "add",
         "-s",
         "user",
-        "keyhush",
+        "envvalet",
         "--",
         UVX,
-        "keyhush",
+        "envvalet",
     ]
     assert not (tmp_path / ".claude.json").exists()
 
@@ -110,7 +110,7 @@ def test_claude_code_without_cli_edits_claude_json(tmp_path):
     assert code == 0 and "restart Claude Code" in out
     data = json.loads((tmp_path / ".claude.json").read_text())
     assert data["numStartups"] == 3
-    assert data["mcpServers"]["keyhush"] == {"type": "stdio", **ENTRY}
+    assert data["mcpServers"]["envvalet"] == {"type": "stdio", **ENTRY}
 
 
 @pytest.mark.parametrize(
@@ -122,7 +122,7 @@ def test_claude_desktop_paths(tmp_path, platform, rel):
     env, _ = make_env(tmp_path, platform=platform)
     assert install(env, "claude-desktop")[0] == 0
     data = json.loads((tmp_path / rel / "claude_desktop_config.json").read_text())
-    assert data["mcpServers"]["keyhush"] == ENTRY
+    assert data["mcpServers"]["envvalet"] == ENTRY
 
 
 def test_claude_desktop_not_on_linux(tmp_path):
@@ -139,7 +139,7 @@ def test_jsonc_file_is_left_alone_with_manual_instructions(tmp_path):
     env, _ = make_env(tmp_path)
     code, out = install(env)
     assert code == 1
-    assert "isn't plain JSON" in out and "Add this by hand" in out and '"keyhush"' in out
+    assert "isn't plain JSON" in out and "Add this by hand" in out and '"envvalet"' in out
     assert cfg.read_text() == original
 
 

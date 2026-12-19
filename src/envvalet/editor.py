@@ -1,23 +1,23 @@
 """Edits to secrets files. Every function takes the file's text and returns the new text.
 
 No edit here can reveal a value, and `guard` refuses any result that adds a secret value
-the file didn't already hold: secrets go in only through `keyhush set`, typed by the user.
+the file didn't already hold: secrets go in only through `envvalet set`, typed by the user.
 """
 
 import re
 
-from keyhush import detect
-from keyhush.files import FileKind, newline_of
-from keyhush.fingerprint import Fingerprinter
-from keyhush.masker import ALLOWLIST, MASK_MARKER, is_secret, mask, with_trailing_text
-from keyhush.parser import Assignment, line_start, next_line, parse
+from envvalet import detect
+from envvalet.files import FileKind, newline_of
+from envvalet.fingerprint import Fingerprinter
+from envvalet.masker import ALLOWLIST, MASK_MARKER, is_secret, mask, with_trailing_text
+from envvalet.parser import Assignment, line_start, next_line, parse
 
 KEY_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _BARE_VALUE = re.compile(r"[A-Za-z0-9_./:@%+,=\-]+")
 
 
 class EditError(ValueError):
-    """An edit keyhush refuses. The message is safe to show to the agent."""
+    """An edit envvalet refuses. The message is safe to show to the agent."""
 
 
 def check_key(key: str) -> None:
@@ -52,7 +52,7 @@ def _check_shown_text(new_text: str, what: str) -> None:
 
 
 _HOW_TO_SET = (
-    "Secret values can't be written through keyhush: add the key with an empty value, "
+    "Secret values can't be written through envvalet: add the key with an empty value, "
     "then call request_secret to get the command the user runs to type it in."
 )
 
@@ -143,7 +143,7 @@ def set_value(text: str, key: str, value: str, kind: FileKind, *, secret: bool =
     """Set key's value, adding the key if missing.
 
     secret=False (the agent's set_value tool) only allows values the file's policy shows in
-    clear; secret=True is for `keyhush set`, where the user types the value.
+    clear; secret=True is for `envvalet set`, where the user types the value.
     """
     check_key(key)
     if not secret:
@@ -153,7 +153,7 @@ def set_value(text: str, key: str, value: str, kind: FileKind, *, secret: bool =
         if is_secret(probe, kind):
             allowed = ", ".join(sorted(ALLOWLIST))
             raise EditError(
-                f"{key} is treated as a secret, so its value can't be set through keyhush. "
+                f"{key} is treated as a secret, so its value can't be set through envvalet. "
                 f"set_value works for non-secret keys ({allowed} in .env files). "
                 "Call request_secret for the command the user runs to type the value in."
             )
@@ -208,7 +208,7 @@ def edit_view(text: str, old_text: str, new_text: str, kind: FileKind, fp: Finge
     if count == 0:
         raise EditError(
             "old_text wasn't found in the file as read_file shows it (without the "
-            "'# keyhush:' header line). Call read_file again and copy the text exactly."
+            "'# envvalet:' header line). Call read_file again and copy the text exactly."
         )
     if count > 1:
         raise EditError(
@@ -225,7 +225,7 @@ def edit_view(text: str, old_text: str, new_text: str, kind: FileKind, fp: Finge
             continue
         if seg.masked or not (seg_vstart <= vstart and vend <= seg_vend):
             raise EditError(
-                "old_text overlaps a masked value, which keyhush can't change. Use "
+                "old_text overlaps a masked value, which envvalet can't change. Use "
                 "rename_key or remove_key for the key, or request_secret to replace its value."
             )
         start = seg.start + (vstart - seg_vstart)

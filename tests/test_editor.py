@@ -1,11 +1,11 @@
 import pytest
 
-from keyhush import editor
-from keyhush.editor import EditError
-from keyhush.files import FileKind
-from keyhush.fingerprint import Fingerprinter
-from keyhush.masker import mask
-from keyhush.parser import parse
+from envvalet import editor
+from envvalet.editor import EditError
+from envvalet.files import FileKind
+from envvalet.fingerprint import Fingerprinter
+from envvalet.masker import mask
+from envvalet.parser import parse
 from tests import fakes
 
 S, RC = FileKind.SECRETS, FileKind.SHELL_RC

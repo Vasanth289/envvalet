@@ -15,16 +15,16 @@ FP_HEX_CHARS = 6
 
 
 def config_dir() -> Path:
-    override = os.environ.get("KEYHUSH_HOME")
+    override = os.environ.get("ENVVALET_HOME")
     if override:
         return Path(override)
     if sys.platform == "win32":
         base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-        return Path(base) / "keyhush"
+        return Path(base) / "envvalet"
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "keyhush"
+        return Path.home() / "Library" / "Application Support" / "envvalet"
     xdg = os.environ.get("XDG_CONFIG_HOME")
-    return (Path(xdg) if xdg else Path.home() / ".config") / "keyhush"
+    return (Path(xdg) if xdg else Path.home() / ".config") / "envvalet"
 
 
 def _load_or_create_key() -> bytes:
@@ -38,7 +38,7 @@ def _load_or_create_key() -> bytes:
     path.parent.mkdir(parents=True, exist_ok=True)
     key = secrets.token_bytes(32)
     try:
-        # O_EXCL: if another keyhush process created it first, use theirs.
+        # O_EXCL: if another envvalet process created it first, use theirs.
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
     except FileExistsError:
         return path.read_bytes()

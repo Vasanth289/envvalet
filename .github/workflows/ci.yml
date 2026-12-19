@@ -42,4 +42,4 @@ jobs:
       - run: uv build
       - name: Run the built wheel with uvx
         shell: bash
-        run: uvx --from "$(ls dist/*.whl)" keyhush --version
+        run: uvx --from "$(ls dist/*.whl)" envvalet --version

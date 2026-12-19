@@ -1,9 +1,9 @@
 """Command line entry point.
 
-`keyhush` with no command runs the MCP server on stdio, which is what agents launch.
+`envvalet` with no command runs the MCP server on stdio, which is what agents launch.
 Nothing but MCP protocol messages may be written to stdout in that mode.
 
-`keyhush set` is for the user, in their own terminal: it reads a secret with hidden input
+`envvalet set` is for the user, in their own terminal: it reads a secret with hidden input
 and writes it to the file, so the value never passes through an agent.
 """
 
@@ -11,15 +11,15 @@ import argparse
 import getpass
 import sys
 
-from keyhush import __version__
+from envvalet import __version__
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="keyhush",
+        prog="envvalet",
         description="MCP server that masks secrets in .env files and dotfiles for AI agents.",
     )
-    parser.add_argument("--version", action="version", version=f"keyhush {__version__}")
+    parser.add_argument("--version", action="version", version=f"envvalet {__version__}")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("serve", help="run the MCP server on stdio (the default)")
     s = sub.add_parser(
@@ -33,13 +33,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument(
         "--stdin",
         action="store_true",
-        help="read the value from stdin, e.g. `op read op://vault/item/field | keyhush set ...`",
+        help="read the value from stdin, e.g. `op read op://vault/item/field | envvalet set ...`",
     )
     for action, text in (
-        ("install", "register keyhush with the AI agents on this machine"),
-        ("uninstall", "remove keyhush from the AI agents on this machine"),
+        ("install", "register envvalet with the AI agents on this machine"),
+        ("uninstall", "remove envvalet from the AI agents on this machine"),
     ):
-        from keyhush.installer import AGENT_IDS
+        from envvalet.installer import AGENT_IDS
 
         p = sub.add_parser(action, help=text, description=text[0].upper() + text[1:] + ".")
         p.add_argument(
@@ -54,7 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument(
                 "--from-source",
                 metavar="DIR",
-                help="run keyhush from a local source folder (for development)",
+                help="run envvalet from a local source folder (for development)",
             )
     return parser
 
@@ -66,14 +66,14 @@ def _read_value(key: str, from_stdin: bool) -> str:
             return value[:-2]
         return value[:-1] if value.endswith("\n") else value
     if not sys.stdin.isatty():
-        raise SystemExit("keyhush: no terminal to prompt in; pipe the value in with --stdin.")
+        raise SystemExit("envvalet: no terminal to prompt in; pipe the value in with --stdin.")
     return getpass.getpass(f"Value for {key} (input hidden): ")
 
 
 def cmd_set(key: str, file: str, from_stdin: bool) -> int:
-    from keyhush import editor
-    from keyhush.files import UnsupportedFileError, classify, read_document, resolve, write_atomic
-    from keyhush.fingerprint import Fingerprinter
+    from envvalet import editor
+    from envvalet.files import UnsupportedFileError, classify, read_document, resolve, write_atomic
+    from envvalet.fingerprint import Fingerprinter
 
     path = resolve(file)
     try:
@@ -81,19 +81,19 @@ def cmd_set(key: str, file: str, from_stdin: bool) -> int:
         editor.check_key(key)
         text, bom = read_document(path) if path.exists() else ("", False)
     except (UnsupportedFileError, editor.EditError, ValueError) as exc:
-        print(f"keyhush: {exc}", file=sys.stderr)
+        print(f"envvalet: {exc}", file=sys.stderr)
         return 2
     if not path.parent.is_dir():
-        print(f"keyhush: no such folder: {path.parent}", file=sys.stderr)
+        print(f"envvalet: no such folder: {path.parent}", file=sys.stderr)
         return 2
 
     try:
         value = _read_value(key, from_stdin)
     except KeyboardInterrupt:
-        print("\nkeyhush: cancelled, nothing written.", file=sys.stderr)
+        print("\nenvvalet: cancelled, nothing written.", file=sys.stderr)
         return 130
     if not value:
-        print("keyhush: empty value, nothing written.", file=sys.stderr)
+        print("envvalet: empty value, nothing written.", file=sys.stderr)
         return 1
 
     # "Replaced" only when there was a value to replace; filling an empty key is "Set".
@@ -109,12 +109,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "set":
         return cmd_set(args.key, args.file, args.stdin)
     if args.command in ("install", "uninstall"):
-        from keyhush.installer import run_command
+        from envvalet.installer import run_command
 
         return run_command(
             args.command, args.agent, args.yes, args.dry_run, getattr(args, "from_source", None)
         )
-    from keyhush.server import run
+    from envvalet.server import run
 
     run()
     return 0

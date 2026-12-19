@@ -1,18 +1,18 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.Vasanth289/keyhush",
-  "title": "keyhush",
+  "name": "io.github.Vasanth289/envvalet",
+  "title": "envvalet",
   "description": "Lets agents read and edit .env files and dotfiles with every secret value masked.",
   "repository": {
-    "url": "https://github.com/Vasanth289/keyhush",
+    "url": "https://github.com/Vasanth289/envvalet",
     "source": "github"
   },
-  "version": "0.1.1",
+  "version": "0.2.0",
   "packages": [
     {
       "registryType": "pypi",
-      "identifier": "keyhush",
-      "version": "0.1.1",
+      "identifier": "envvalet",
+      "version": "0.2.0",
       "transport": {
         "type": "stdio"
       }

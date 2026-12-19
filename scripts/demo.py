@@ -1,10 +1,10 @@
-"""Record the README demo as an asciicast, using the published keyhush from PyPI.
+"""Record the README demo as an asciicast, using the published envvalet from PyPI.
 
-Every output shown is real: the script runs keyhush against a demo .env of fake secrets and
+Every output shown is real: the script runs envvalet against a demo .env of fake secrets and
 records the results with typing animation. Only the temp folder's path is shown as
 ~/myapp/.env, and the read_file header line is left out to keep the frame small.
 
-    uv run --package keyhush python scripts/demo.py demo.cast [version]
+    uv run --package envvalet python scripts/demo.py demo.cast [version]
     agg --theme dracula --font-size 18 demo.cast docs/demo.gif
 """
 
@@ -105,7 +105,7 @@ async def main() -> None:
         encoding="utf-8",
         newline="\n",
     )
-    run_env = {**os.environ, "KEYHUSH_HOME": str(folder / "home")}
+    run_env = {**os.environ, "ENVVALET_HOME": str(folder / "home")}
 
     def shown(text: str) -> str:
         for form in (str(env_file), env_file.as_posix()):
@@ -114,15 +114,15 @@ async def main() -> None:
 
     cast = Cast()
     cast.comment(
-        "Without keyhush, an agent that reads .env sends your keys to the model:", gap=False
+        "Without envvalet, an agent that reads .env sends your keys to the model:", gap=False
     )
     cast.shell("cat .env")
     cast.result(env_file.read_text(encoding="utf-8"), pause=3.0)
 
     params = StdioServerParameters(
         command="uvx",
-        args=["-q", f"keyhush@{VERSION}"],
-        env={"KEYHUSH_HOME": run_env["KEYHUSH_HOME"]},
+        args=["-q", f"envvalet@{VERSION}"],
+        env={"ENVVALET_HOME": run_env["ENVVALET_HOME"]},
     )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
@@ -134,7 +134,7 @@ async def main() -> None:
 
             cast.clear()
             cast.comment(
-                "With keyhush, the agent reads it through MCP. Secret values come back masked:",
+                "With envvalet, the agent reads it through MCP. Secret values come back masked:",
                 gap=False,
             )
             cast.agent('read_file(".env")')
@@ -151,13 +151,13 @@ async def main() -> None:
             cast.comment(
                 "You type the secret in your own terminal. It never enters the chat:", gap=False
             )
-            set_cmd = f"uvx keyhush set STRIPE_SECRET_KEY --file {SHOWN_PATH}"
+            set_cmd = f"uvx envvalet set STRIPE_SECRET_KEY --file {SHOWN_PATH}"
             cast.shell(set_cmd)
             done = subprocess.run(
                 [
                     "uvx",
                     "-q",
-                    f"keyhush@{VERSION}",
+                    f"envvalet@{VERSION}",
                     "set",
                     "STRIPE_SECRET_KEY",
                     "--file",

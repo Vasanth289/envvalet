@@ -2,11 +2,11 @@ import re
 
 import pytest
 
-from keyhush import fingerprint
-from keyhush.files import FileKind
-from keyhush.fingerprint import Fingerprinter
-from keyhush.masker import mask
-from keyhush.parser import parse
+from envvalet import fingerprint
+from envvalet.files import FileKind
+from envvalet.fingerprint import Fingerprinter
+from envvalet.masker import mask
+from envvalet.parser import parse
 from tests import fakes
 
 FP = Fingerprinter(key=b"k" * 32)
@@ -168,7 +168,7 @@ def test_shell_rc_masks_only_secrets():
     ],
 )
 def test_secret_key_names(key, secret):
-    from keyhush.detect import is_secret_key
+    from envvalet.detect import is_secret_key
 
     assert is_secret_key(key) is secret
 
@@ -180,7 +180,7 @@ def test_fingerprints_compare_values():
 
 
 def test_machine_key_created_once(tmp_path, monkeypatch):
-    monkeypatch.setenv("KEYHUSH_HOME", str(tmp_path))
+    monkeypatch.setenv("ENVVALET_HOME", str(tmp_path))
     first = Fingerprinter()("value")
     key_file = tmp_path / "fingerprint.key"
     assert len(key_file.read_bytes()) == 32

@@ -1,6 +1,6 @@
 [project]
-name = "keyhush"
-version = "0.1.1"
+name = "envvalet"
+version = "0.2.0"
 description = "Agent secrets masking: MCP server that hides API keys and secrets in .env files and dotfiles from AI agents (Claude Code, Cursor, Codex)."
 readme = "README.md"
 license = "MIT"
@@ -10,7 +10,7 @@ requires-python = ">=3.11"
 keywords = [
     "mcp", "mcp-server", "mcp secrets", "agent secrets", "ai-agents", "agent",
     "secrets", "secret", "secret-masking", "api-keys", "dotenv", "env",
-    "dotfiles", "redaction", "security", "llm", "claude", "cursor", "codex", "key hush",
+    "dotfiles", "redaction", "security", "llm", "claude", "cursor", "codex", "valet key", "keyhush",
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -28,11 +28,11 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Vasanth289/keyhush"
-Issues = "https://github.com/Vasanth289/keyhush/issues"
+Homepage = "https://github.com/Vasanth289/envvalet"
+Issues = "https://github.com/Vasanth289/envvalet/issues"
 
 [project.scripts]
-keyhush = "keyhush.cli:main"
+envvalet = "envvalet.cli:main"
 
 [dependency-groups]
 dev = [
@@ -41,7 +41,7 @@ dev = [
 ]
 
 [tool.uv]
-# Rebuild when the source changes, not only pyproject.toml, so `uvx --from ./keyhush`
+# Rebuild when the source changes, not only pyproject.toml, so `uvx --from ./envvalet`
 # (used during development) always runs the current code.
 cache-keys = [{ file = "pyproject.toml" }, { file = "src/**/*.py" }]
 

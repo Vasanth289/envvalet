@@ -11,10 +11,10 @@ In .env-style files, lines that aren't assignments, blank or comments are masked
 
 from dataclasses import dataclass, replace
 
-from keyhush import detect
-from keyhush.files import FileKind
-from keyhush.fingerprint import Fingerprinter
-from keyhush.parser import Assignment, Document
+from envvalet import detect
+from envvalet.files import FileKind
+from envvalet.fingerprint import Fingerprinter
+from envvalet.parser import Assignment, Document
 
 # Keys shown in clear in .env-style files. Kept minimal on purpose.
 ALLOWLIST = frozenset({"PORT", "HOST", "DEBUG", "LOG_LEVEL", "NODE_ENV", "ENVIRONMENT", "TZ"})

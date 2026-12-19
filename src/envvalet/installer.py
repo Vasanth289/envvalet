@@ -1,7 +1,7 @@
-"""`keyhush install` / `keyhush uninstall`: register keyhush with the agents on this machine.
+"""`envvalet install` / `envvalet uninstall`: register envvalet with the agents on this machine.
 
 Each agent keeps its MCP servers in its own config file and format. Other entries in those
-files are always kept. A file keyhush can't parse safely (e.g. JSON with comments) is left
+files are always kept. A file envvalet can't parse safely (e.g. JSON with comments) is left
 untouched and the user gets the entry to add by hand.
 """
 
@@ -16,9 +16,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from keyhush.files import write_atomic
+from envvalet.files import write_atomic
 
-NAME = "keyhush"
+NAME = "envvalet"
 
 
 class InstallError(Exception):
@@ -54,7 +54,7 @@ class Env:
 
 @dataclass
 class Launch:
-    """How agents start keyhush."""
+    """How agents start envvalet."""
 
     command: str
     args: list[str]
@@ -125,13 +125,13 @@ def _toml_set(path: Path, launch: Launch | None) -> str:
     want = None if launch is None else {"command": launch.command, "args": launch.args}
     if current == want:
         return "already installed" if want else "not installed"
-    # Remove the existing [mcp_servers.keyhush] table, if any.
+    # Remove the existing [mcp_servers.envvalet] table, if any.
     m = _TOML_HEADER.search(text)
     if m:
         nxt = _TOML_NEXT_TABLE.search(text, m.end())
         text = text[: m.start()] + (text[nxt.start() :] if nxt else "")
     elif current is not None:
-        raise InstallError(f"{path} defines {NAME} in a form keyhush can't edit")
+        raise InstallError(f"{path} defines {NAME} in a form envvalet can't edit")
     if want:
         # JSON string escapes are valid TOML basic strings.
         block = (
@@ -297,14 +297,16 @@ def run_command(
     env = env or Env(home=Path.home())
     agents = select(env, ids)
     if not agents:
-        out(f"keyhush: no supported agents found. Pick some with --agent ({', '.join(AGENT_IDS)}).")
+        out(
+            f"envvalet: no supported agents found. Pick some with --agent ({', '.join(AGENT_IDS)})."
+        )
         return 1
     launch = Launch.default(env, Path(source).expanduser().resolve() if source else None)
     installing = action == "install"
     if installing and not env.which("uvx"):
         out("Warning: uvx isn't on PATH. Install uv first: https://docs.astral.sh/uv/")
 
-    verb = "Register keyhush with" if installing else "Remove keyhush from"
+    verb = "Register envvalet with" if installing else "Remove envvalet from"
     out(f"{verb}:")
     for a in agents:
         cfg = a.config(env)
@@ -315,7 +317,7 @@ def run_command(
         return 0
     if not yes:
         if not sys.stdin.isatty():
-            out("keyhush: no terminal to confirm in; pass --yes.")
+            out("envvalet: no terminal to confirm in; pass --yes.")
             return 2
         if ask("Continue? [y/N] ").strip().lower() not in ("y", "yes"):
             out("Nothing changed.")

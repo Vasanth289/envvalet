@@ -1,4 +1,4 @@
-"""End to end: start `python -m keyhush` over stdio, as an agent does, and call its tools."""
+"""End to end: start `python -m envvalet` over stdio, as an agent does, and call its tools."""
 
 import json
 import sys
@@ -38,8 +38,8 @@ def project(tmp_path):
 async def call(tmp_path, tool: str, **args):
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "keyhush"],
-        env={"KEYHUSH_HOME": str(tmp_path / "khome")},
+        args=["-m", "envvalet"],
+        env={"ENVVALET_HOME": str(tmp_path / "khome")},
     )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
@@ -114,8 +114,8 @@ async def test_missing_file(project):
 async def call_many(tmp_path, *calls):
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "keyhush"],
-        env={"KEYHUSH_HOME": str(tmp_path / "khome")},
+        args=["-m", "envvalet"],
+        env={"ENVVALET_HOME": str(tmp_path / "khome")},
     )
     results = []
     async with stdio_client(params) as (read, write):
@@ -170,11 +170,11 @@ async def test_write_example_refuses_existing_and_odd_outputs(project):
 
 
 def test_set_command_variants(monkeypatch, tmp_path):
-    from keyhush import server
+    from envvalet import server
 
     target = tmp_path / ".env"
     monkeypatch.setattr(server.shutil, "which", lambda name: None)
     monkeypatch.setattr(server, "_installed_from_index", lambda: True)
-    assert server.set_command("K", target).startswith("uvx keyhush set K --file ")
+    assert server.set_command("K", target).startswith("uvx envvalet set K --file ")
     monkeypatch.setattr(server, "_installed_from_index", lambda: False)
-    assert "-m keyhush set K --file" in server.set_command("K", target)
+    assert "-m envvalet set K --file" in server.set_command("K", target)

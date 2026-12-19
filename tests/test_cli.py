@@ -1,18 +1,18 @@
 import subprocess
 import sys
 
-from keyhush.parser import parse
+from envvalet.parser import parse
 from tests import fakes
 
 
-def keyhush(*args: str, stdin: str = "", env_home=None):
+def envvalet(*args: str, stdin: str = "", env_home=None):
     env = None
     if env_home:
         import os
 
-        env = {**os.environ, "KEYHUSH_HOME": str(env_home)}
+        env = {**os.environ, "ENVVALET_HOME": str(env_home)}
     return subprocess.run(
-        [sys.executable, "-m", "keyhush", *args],
+        [sys.executable, "-m", "envvalet", *args],
         input=stdin,
         capture_output=True,
         text=True,
@@ -24,7 +24,7 @@ def test_set_from_stdin_adds_key_and_never_prints_value(tmp_path):
     env_file = tmp_path / ".env"
     env_file.write_text("PORT=1\n", encoding="utf-8", newline="\n")
     secret = fakes.openai()
-    r = keyhush(
+    r = envvalet(
         "set",
         "OPENAI_API_KEY",
         "--file",
@@ -46,7 +46,7 @@ def test_set_from_stdin_adds_key_and_never_prints_value(tmp_path):
 def test_set_replaces_existing_value(tmp_path):
     env_file = tmp_path / ".env"
     env_file.write_text("A=old # keep\n", encoding="utf-8", newline="\n")
-    r = keyhush(
+    r = envvalet(
         "set", "A", "--file", str(env_file), "--stdin", stdin="new value", env_home=tmp_path
     )
     assert r.returncode == 0
@@ -55,16 +55,16 @@ def test_set_replaces_existing_value(tmp_path):
 
 
 def test_set_refuses_empty_value_and_unsupported_file(tmp_path):
-    r = keyhush("set", "A", "--file", str(tmp_path / ".env"), "--stdin", stdin="\n")
+    r = envvalet("set", "A", "--file", str(tmp_path / ".env"), "--stdin", stdin="\n")
     assert r.returncode == 1
     assert not (tmp_path / ".env").exists()
-    r = keyhush("set", "A", "--file", str(tmp_path / "config.json"), "--stdin", stdin="x")
+    r = envvalet("set", "A", "--file", str(tmp_path / "config.json"), "--stdin", stdin="x")
     assert r.returncode == 2
     assert "doesn't support" in r.stderr
 
 
 def test_set_without_terminal_requires_stdin_flag(tmp_path):
-    r = keyhush("set", "A", "--file", str(tmp_path / ".env"))
+    r = envvalet("set", "A", "--file", str(tmp_path / ".env"))
     assert r.returncode != 0
     assert "--stdin" in r.stderr
 
@@ -72,7 +72,7 @@ def test_set_without_terminal_requires_stdin_flag(tmp_path):
 def test_set_on_empty_key_says_set(tmp_path):
     env_file = tmp_path / ".env"
     env_file.write_text("A=\n", encoding="utf-8", newline="\n")
-    r = keyhush("set", "A", "--file", str(env_file), "--stdin", stdin="v", env_home=tmp_path)
+    r = envvalet("set", "A", "--file", str(env_file), "--stdin", stdin="v", env_home=tmp_path)
     assert r.returncode == 0
     assert r.stdout.startswith("Set A in ")
     assert env_file.read_text(encoding="utf-8") == "A=v\n"

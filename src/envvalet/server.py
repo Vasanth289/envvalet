@@ -20,9 +20,9 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from keyhush import __version__, editor
-from keyhush.editor import EditError
-from keyhush.files import (
+from envvalet import __version__, editor
+from envvalet.editor import EditError
+from envvalet.files import (
     FileKind,
     UnsupportedFileError,
     classify,
@@ -31,16 +31,16 @@ from keyhush.files import (
     resolve,
     write_atomic,
 )
-from keyhush.fingerprint import Fingerprinter
-from keyhush.masker import MaskResult, mask
-from keyhush.parser import parse
+from envvalet.fingerprint import Fingerprinter
+from envvalet.masker import MaskResult, mask
+from envvalet.parser import parse
 
 INSTRUCTIONS = """\
-keyhush gives safe access to files that hold secrets: .env files and shell rc files \
+envvalet gives safe access to files that hold secrets: .env files and shell rc files \
 such as .zshrc and .bashrc.
 
 - Never read these files directly, with a file-read tool or with shell commands such as \
-cat, grep, head, type or Get-Content. Use keyhush's tools: every secret value comes back masked.
+cat, grep, head, type or Get-Content. Use envvalet's tools: every secret value comes back masked.
 - Never ask the user to paste a secret into the chat. To get a secret into a file, add the \
 key and call request_secret, which gives the command the user types themselves.
 - A masked value looks like <masked fp:3fa9c2>. Equal fingerprints mean equal values. \
@@ -101,23 +101,23 @@ def _quote_arg(arg: str) -> str:
 
 
 def _installed_from_index() -> bool:
-    """True when keyhush came from PyPI, not from a local folder (which records a URL)."""
+    """True when envvalet came from PyPI, not from a local folder (which records a URL)."""
     try:
-        return importlib.metadata.distribution("keyhush").read_text("direct_url.json") is None
+        return importlib.metadata.distribution("envvalet").read_text("direct_url.json") is None
     except importlib.metadata.PackageNotFoundError:
         return False
 
 
 def set_command(key: str, p: Path) -> str:
-    """The command the user types to set a secret, for the keyhush this server runs."""
-    installed = shutil.which("keyhush")
+    """The command the user types to set a secret, for the envvalet this server runs."""
+    installed = shutil.which("envvalet")
     own_env = Path(sys.prefix).resolve()
     if installed and own_env not in Path(installed).resolve().parents:
-        parts = ["keyhush"]  # installed separately and on PATH
+        parts = ["envvalet"]  # installed separately and on PATH
     elif _installed_from_index():
-        parts = ["uvx", "keyhush"]  # the usual setup: agents run `uvx keyhush`
+        parts = ["uvx", "envvalet"]  # the usual setup: agents run `uvx envvalet`
     else:  # running from local source (development): call this exact interpreter
-        parts = [sys.executable, "-m", "keyhush"]
+        parts = [sys.executable, "-m", "envvalet"]
     cmd = " ".join(_quote_arg(a) for a in [*parts, "set", key, "--file", str(p)])
     if os.name == "nt" and cmd.startswith('"'):
         cmd = "& " + cmd  # PowerShell needs & to run a quoted program path
@@ -137,7 +137,7 @@ def _key_row(k) -> dict:
 
 def create_server(fp: Fingerprinter | None = None) -> MCPServer:
     fp = fp or Fingerprinter()
-    server = MCPServer(name="keyhush", version=__version__, instructions=INSTRUCTIONS)
+    server = MCPServer(name="envvalet", version=__version__, instructions=INSTRUCTIONS)
 
     def read_tool(fn: Callable) -> Callable:
         return server.tool(annotations=_READ_ONLY, description=inspect.cleandoc(fn.__doc__))(fn)
@@ -153,7 +153,7 @@ def create_server(fp: Fingerprinter | None = None) -> MCPServer:
         """
         p, kind, result = _load(path, fp)
         header = (
-            f"# keyhush: {p} ({_KIND_LABEL[kind]}). {result.masked_count} value(s) masked. "
+            f"# envvalet: {p} ({_KIND_LABEL[kind]}). {result.masked_count} value(s) masked. "
             "Masked values can't be revealed.\n"
         )
         return header + result.text
@@ -213,7 +213,7 @@ def create_server(fp: Fingerprinter | None = None) -> MCPServer:
         ] = None,
     ) -> str:
         """Add a key with an empty value to a .env or shell rc file (creating the file if
-        needed). Secret values are never set through keyhush: after adding a key that needs
+        needed). Secret values are never set through envvalet: after adding a key that needs
         one, call request_secret and give the user the command it returns.
         """
         p, kind, text, bom = _open_for_edit(path, create=True)
@@ -252,7 +252,7 @@ def create_server(fp: Fingerprinter | None = None) -> MCPServer:
         """Set the value of a key that isn't secret, adding the key if missing. In .env files
         only PORT, HOST, DEBUG, LOG_LEVEL, NODE_ENV, ENVIRONMENT and TZ can be set; in shell rc
         files, any key whose name and value don't look secret. For secrets, call
-        request_secret instead. keyhush adds quotes where needed.
+        request_secret instead. envvalet adds quotes where needed.
         """
         p, kind, text, bom = _open_for_edit(path, create=True)
         new = edit(lambda: editor.set_value(text, key, value, kind))
@@ -270,7 +270,7 @@ def create_server(fp: Fingerprinter | None = None) -> MCPServer:
         """Replace text in a .env or shell rc file, like a find-and-replace on what read_file
         shows. Use it for changes the key tools don't cover: comments, PATH, aliases,
         non-secret values. old_text must appear exactly once in read_file's output (leave out
-        its '# keyhush:' header line) and must not overlap a masked value. new_text can't
+        its '# envvalet:' header line) and must not overlap a masked value. new_text can't
         contain a masked value or a new secret; for secrets use request_secret.
         """
         p, kind, text, bom = _open_for_edit(path)

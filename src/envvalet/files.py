@@ -1,4 +1,4 @@
-"""Which files keyhush handles, and reading them safely."""
+"""Which files envvalet handles, and reading them safely."""
 
 import os
 import stat
@@ -40,7 +40,7 @@ def classify(path: Path) -> FileKind:
     if name in SHELL_RC_NAMES:
         return FileKind.SHELL_RC
     raise UnsupportedFileError(
-        f"keyhush doesn't support '{path.name}'. Supported: .env files (.env, .env.*, *.env, "
+        f"envvalet doesn't support '{path.name}'. Supported: .env files (.env, .env.*, *.env, "
         f".envrc) and shell rc files ({', '.join(sorted(SHELL_RC_NAMES))}). "
         "It refuses other files rather than risk showing a secret."
     )
@@ -61,14 +61,14 @@ def read_document(path: Path) -> tuple[str, bool]:
         raise FileNotFoundError(f"No such file: {path}")
     data = path.read_bytes()
     if len(data) > MAX_BYTES:
-        raise ValueError(f"{path.name} is larger than {MAX_BYTES} bytes; keyhush won't read it.")
+        raise ValueError(f"{path.name} is larger than {MAX_BYTES} bytes; envvalet won't read it.")
     bom = data.startswith(b"\xef\xbb\xbf")
     if bom:
         data = data[3:]
     try:
         return data.decode("utf-8"), bom
     except UnicodeDecodeError:
-        raise ValueError(f"{path.name} isn't valid UTF-8 text; keyhush won't read it.") from None
+        raise ValueError(f"{path.name} isn't valid UTF-8 text; envvalet won't read it.") from None
 
 
 def newline_of(text: str) -> str:
@@ -79,7 +79,7 @@ def write_atomic(path: Path, text: str, bom: bool = False) -> None:
     """Replace path's content in one step, keeping its permissions (new files get 0600)."""
     data = (b"\xef\xbb\xbf" if bom else b"") + text.encode("utf-8")
     mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o600
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".keyhush-tmp")
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".envvalet-tmp")
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)

@@ -1,6 +1,6 @@
 import pytest
 
-from keyhush.parser import parse
+from envvalet.parser import parse
 
 
 def one(text: str):

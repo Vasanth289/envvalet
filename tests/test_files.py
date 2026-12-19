@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from keyhush.files import FileKind, UnsupportedFileError, classify, read_text
+from envvalet.files import FileKind, UnsupportedFileError, classify, read_text
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,6 @@
-# keyhush v1 spec
+# envvalet v1 spec
 
-keyhush is an MCP server that lets AI agents read and edit `.env` files and other dotfiles without ever seeing the secret values in them. Values are masked on the way out, and the agent can only add, remove or rename keys. Real secrets are typed in by the user through a local command.
+envvalet is an MCP server that lets AI agents read and edit `.env` files and other dotfiles without ever seeing the secret values in them. Values are masked on the way out, and the agent can only add, remove or rename keys. Real secrets are typed in by the user through a local command.
 
 Status: draft, 2026-12-19.
 
@@ -15,7 +15,7 @@ Status: draft, 2026-12-19.
 
 **Non-goals (stated in README and SECURITY.md)**
 
-- keyhush does not stop an agent from reading a file through its shell (`cat .env`) or its built-in Read tool. It gives the agent a safe path and tells it to use that path; it is not a sandbox.
+- envvalet does not stop an agent from reading a file through its shell (`cat .env`) or its built-in Read tool. It gives the agent a safe path and tells it to use that path; it is not a sandbox.
 - It does not protect secrets already in the process environment (`printenv`), or values the user pastes into the chat.
 - It is not a secrets manager. Values stay in the user's files.
 
@@ -71,7 +71,7 @@ All tools take file paths (absolute, or relative to the server's working directo
 | `set_value(path, key, value)` | write | Only for allowlisted keys. Refused for everything else, with the `request_secret` hint. |
 | `edit_file(path, old_text, new_text)` | write | Find-and-replace on the masked view, applied to the real file. `old_text` must occur once in `read_file`'s output and not overlap a masked value; `new_text` can't hold a mask marker, a known token or a URL password. For PATH, aliases, comments and other non-secret text. |
 | `write_example(path, output?)` | write | Writes `.env.example` (default) with every value emptied, comments and order kept. Refuses to overwrite unless `overwrite=true`. |
-| `request_secret(path, key)` | none | Changes nothing. Returns the exact command for the user to type, e.g. `uvx keyhush set OPENAI_API_KEY --file /abs/path/.env`. |
+| `request_secret(path, key)` | none | Changes nothing. Returns the exact command for the user to type, e.g. `uvx envvalet set OPENAI_API_KEY --file /abs/path/.env`. |
 
 Tool annotations: read tools are marked `readOnlyHint`; write tools `destructiveHint=false` except `remove_key`.
 
@@ -88,27 +88,27 @@ The server sends MCP `instructions` on connect: never read `.env` and rc files d
 ## 5. User CLI
 
 ```
-keyhush                     # run the MCP server on stdio (what agents launch)
-keyhush set KEY --file PATH # prompt for the value with hidden input, write it
-keyhush set KEY --file PATH --stdin   # read the value from a pipe (op read … | keyhush set …)
-keyhush install             # register the server with the agents found on this machine
-keyhush --version
+envvalet                     # run the MCP server on stdio (what agents launch)
+envvalet set KEY --file PATH # prompt for the value with hidden input, write it
+envvalet set KEY --file PATH --stdin   # read the value from a pipe (op read … | envvalet set …)
+envvalet install             # register the server with the agents found on this machine
+envvalet --version
 ```
 
 `set` never echoes the value and prints only the key and the new fingerprint.
 
 ## 6. Install and distribution
 
-- Published to PyPI as `keyhush`; agents launch it with `uvx keyhush` (no clone, no virtualenv).
-- `keyhush install` detects installed agents and registers keyhush with each, keeping other entries: Claude Code (`claude mcp add -s user`, or `~/.claude.json` without the CLI), Claude Desktop (Windows, macOS), Cursor (`~/.cursor/mcp.json`), VS Code (the Copilot config `~/.copilot/mcp-config.json`, VS Code's recommended place for new servers), Codex (`~/.codex/config.toml`). It shows the plan and asks first (`--yes`, `--dry-run`, `--agent`), and `keyhush uninstall` reverses it. Agents launch the absolute path of `uvx`, since GUI apps may not inherit the shell's PATH. A config it can't parse safely (e.g. JSON with comments) is left untouched and the entry is printed to add by hand.
-- Listed in the official MCP Registry (`server.json`, `mcp-name: io.github.Vasanth289/keyhush` in the README).
+- Published to PyPI as `envvalet`; agents launch it with `uvx envvalet` (no clone, no virtualenv).
+- `envvalet install` detects installed agents and registers envvalet with each, keeping other entries: Claude Code (`claude mcp add -s user`, or `~/.claude.json` without the CLI), Claude Desktop (Windows, macOS), Cursor (`~/.cursor/mcp.json`), VS Code (the Copilot config `~/.copilot/mcp-config.json`, VS Code's recommended place for new servers), Codex (`~/.codex/config.toml`). It shows the plan and asks first (`--yes`, `--dry-run`, `--agent`), and `envvalet uninstall` reverses it. Agents launch the absolute path of `uvx`, since GUI apps may not inherit the shell's PATH. A config it can't parse safely (e.g. JSON with comments) is left untouched and the entry is printed to add by hand.
+- Listed in the official MCP Registry (`server.json`, `mcp-name: io.github.Vasanth289/envvalet` in the README).
 - Releases: a git tag triggers GitHub Actions, which builds and publishes to PyPI with trusted publishing (no API token), then to the MCP Registry.
 
 ## 7. Cross-platform rules
 
 - Pure Python, standard library plus `mcp`. No native binaries, nothing downloaded at runtime.
 - Nothing is ever written to stdout except MCP protocol messages; logs go to stderr.
-- Config folder (machine key): `%LOCALAPPDATA%\keyhush` on Windows, `~/Library/Application Support/keyhush` on macOS, `$XDG_CONFIG_HOME/keyhush` (default `~/.config/keyhush`) on Linux. The key file is created with `0600` permissions where the OS supports them.
+- Config folder (machine key): `%LOCALAPPDATA%\envvalet` on Windows, `~/Library/Application Support/envvalet` on macOS, `$XDG_CONFIG_HOME/envvalet` (default `~/.config/envvalet`) on Linux. The key file is created with `0600` permissions where the OS supports them.
 - Files are read and written as bytes and decoded as UTF-8 (with BOM handled), so CRLF files from Windows stay CRLF.
 - CI runs the tests on `ubuntu-latest`, `macos-latest` and `windows-latest`, on Python 3.11 and 3.13, plus a job that installs the built wheel and starts the server, to prove the documented install works.
 
@@ -124,11 +124,11 @@ keyhush --version
 1. **Setup** — project, CI, license, docs skeleton. *(done)*
 2. **Core** — round-trip dotenv/shell parser, classifier, masker, fingerprint; thorough tests. *(done)*
 3. **Read tools** — `read_file`, `list_keys`, `compare_files`; server `instructions`. *(done)*
-4. **Write tools and CLI** — `add_key`, `remove_key`, `rename_key`, `set_value`, `edit_file`, `write_example`, `request_secret`, `keyhush set`. *(done)*
-5. **Install** — `keyhush install` / `uninstall` for the five agents above. *(done; Cursor's format follows community docs, as its own docs couldn't be checked)*
-6. **Release 0.1.0** — release workflow (PyPI trusted publishing, MCP Registry, GitHub Release), `server.json`, `request_secret` returns `uvx keyhush set …` for PyPI installs. Then: PyPI trusted publisher, make the repo public, tag `v0.1.0`.
+4. **Write tools and CLI** — `add_key`, `remove_key`, `rename_key`, `set_value`, `edit_file`, `write_example`, `request_secret`, `envvalet set`. *(done)*
+5. **Install** — `envvalet install` / `uninstall` for the five agents above. *(done; Cursor's format follows community docs, as its own docs couldn't be checked)*
+6. **Release 0.1.0** — release workflow (PyPI trusted publishing, MCP Registry, GitHub Release), `server.json`, `request_secret` returns `uvx envvalet set …` for PyPI installs. Then: PyPI trusted publisher, make the repo public, tag `v0.1.0`.
 
 ## 10. Open questions
 
-- Let users extend the allowlist and secret words (a `[tool.keyhush]` table or `~/.config/keyhush/config.toml`)? Proposed: not in 0.1.0.
+- Let users extend the allowlist and secret words (a `[tool.envvalet]` table or `~/.config/envvalet/config.toml`)? Proposed: not in 0.1.0.
 - Copyright holder name in `LICENSE`: currently the GitHub handle `Vasanth289`.

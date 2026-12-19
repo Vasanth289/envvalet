@@ -32,7 +32,7 @@ jobs:
           EOF
       - run: uv build
       - name: Smoke-test the built wheel
-        run: uvx --from "$(ls dist/*.whl)" keyhush --version
+        run: uvx --from "$(ls dist/*.whl)" envvalet --version
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: dist
@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/project/keyhush/
+      url: https://pypi.org/project/envvalet/
     permissions:
       id-token: write  # trusted publishing
     steps:
