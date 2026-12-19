@@ -1,0 +1,2 @@
+# Store text files with LF in the repo on every OS. Tests that need CRLF build it at runtime.
+* text=auto eol=lf
