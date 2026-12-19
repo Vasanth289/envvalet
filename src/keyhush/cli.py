@@ -75,7 +75,8 @@ def cmd_set(key: str, file: str, from_stdin: bool) -> int:
         print("keyhush: empty value, nothing written.", file=sys.stderr)
         return 1
 
-    existed = bool(editor.active(text, key))
+    # "Replaced" only when there was a value to replace; filling an empty key is "Set".
+    existed = any(a.value for a in editor.active(text, key))
     write_atomic(path, editor.set_value(text, key, value, kind, secret=True), bom)
     verb = "Replaced" if existed else "Set"
     print(f"{verb} {key} in {path} (fingerprint {Fingerprinter()(value)}).")

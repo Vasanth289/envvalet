@@ -67,3 +67,12 @@ def test_set_without_terminal_requires_stdin_flag(tmp_path):
     r = keyhush("set", "A", "--file", str(tmp_path / ".env"))
     assert r.returncode != 0
     assert "--stdin" in r.stderr
+
+
+def test_set_on_empty_key_says_set(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text("A=\n", encoding="utf-8", newline="\n")
+    r = keyhush("set", "A", "--file", str(env_file), "--stdin", stdin="v", env_home=tmp_path)
+    assert r.returncode == 0
+    assert r.stdout.startswith("Set A in ")
+    assert env_file.read_text(encoding="utf-8") == "A=v\n"
