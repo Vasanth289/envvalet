@@ -63,7 +63,7 @@ All tools take file paths (absolute, or relative to the server's working directo
 | Tool | Kind | What it does |
 |---|---|---|
 | `read_file(path)` | read | The masked view of the file. |
-| `list_keys(path)` | read | One row per key: name, line, `set` / `empty` / `clear`, detected type, fingerprint. |
+| `list_keys(path)` | read | One row per key: name, line, `masked` / `empty` / `clear` (shown), detected type, fingerprint, and whether it is commented out. |
 | `compare_files(path_a, path_b)` | read | Keys only in A, only in B, in both with the same value, in both with different values (via fingerprints). Covers `.env` vs `.env.example` and `.env` vs `.env.prod`. |
 | `add_key(path, key, comment?, after_key?)` | write | Adds `KEY=` (empty). Fails if the key exists. Creates the file if missing. |
 | `remove_key(path, key)` | write | Removes the key's line(s), including a multi-line value. |
@@ -120,7 +120,7 @@ keyhush --version
 ## 9. Milestones
 
 1. **Setup** — project, CI, license, docs skeleton. *(done)*
-2. **Core** — round-trip dotenv/shell parser, classifier, masker, fingerprint; thorough tests.
+2. **Core** — round-trip dotenv/shell parser, classifier, masker, fingerprint; thorough tests. *(done)*
 3. **Read tools** — `read_file`, `list_keys`, `compare_files`; server `instructions`.
 4. **Write tools and CLI** — `add_key`, `remove_key`, `rename_key`, `set_value`, `write_example`, `request_secret`, `keyhush set`.
 5. **Install** — `keyhush install` for the five agents above.
