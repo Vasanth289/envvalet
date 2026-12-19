@@ -121,7 +121,7 @@ keyhush --version
 
 1. **Setup** — project, CI, license, docs skeleton. *(done)*
 2. **Core** — round-trip dotenv/shell parser, classifier, masker, fingerprint; thorough tests. *(done)*
-3. **Read tools** — `read_file`, `list_keys`, `compare_files`; server `instructions`.
+3. **Read tools** — `read_file`, `list_keys`, `compare_files`; server `instructions`. *(done)*
 4. **Write tools and CLI** — `add_key`, `remove_key`, `rename_key`, `set_value`, `write_example`, `request_secret`, `keyhush set`.
 5. **Install** — `keyhush install` for the five agents above.
 6. **Release 0.1.0** — README with demo, PyPI, MCP Registry, make the repo public.

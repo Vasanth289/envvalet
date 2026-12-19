@@ -112,7 +112,7 @@ def mask(doc: Document, kind: FileKind, fp: Fingerprinter) -> MaskResult:
         type_ = detect.token_type(a.value)
         if not _is_secret(a, kind):
             # Shown in clear; pass 2 still masks tokens and URL passwords inside it.
-            keys.append(KeyInfo(a.key, a.line, "clear", type_, None, a.commented))
+            keys.append(KeyInfo(a.key, a.line, "clear", type_, fp(a.value), a.commented))
             continue
         value_fp = fp(a.value)
         pw = None if type_ else _url_with_only_password_secret(a.value)
