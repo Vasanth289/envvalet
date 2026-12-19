@@ -1,0 +1,53 @@
+[project]
+name = "keyhush"
+version = "0.1.0.dev0"
+description = "MCP server that lets AI agents read and edit .env files and dotfiles with every secret value masked."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Vasanth289" }]
+requires-python = ">=3.11"
+keywords = ["mcp", "dotenv", "secrets", "ai-agents", "redaction", "security"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+]
+dependencies = [
+    "mcp>=2.4,<3",
+]
+
+[project.urls]
+Homepage = "https://github.com/Vasanth289/keyhush"
+Issues = "https://github.com/Vasanth289/keyhush/issues"
+
+[project.scripts]
+keyhush = "keyhush.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

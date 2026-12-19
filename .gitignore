@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Developed inside a uv workspace whose lockfile lives outside this repo.
+uv.lock
+
+# Never commit real secrets files.
+.env
+.env.*
+!.env.example
