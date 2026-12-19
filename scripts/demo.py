@@ -24,7 +24,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 OUT = Path(sys.argv[1])
-VERSION = sys.argv[2] if len(sys.argv) > 2 else "0.1.1"
+VERSION = sys.argv[2] if len(sys.argv) > 2 else "0.2.0"
 SHOWN_PATH = "~/myapp/.env"
 WIDTH, HEIGHT = 96, 21
 
