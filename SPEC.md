@@ -100,7 +100,7 @@ keyhush --version
 ## 6. Install and distribution
 
 - Published to PyPI as `keyhush`; agents launch it with `uvx keyhush` (no clone, no virtualenv).
-- `keyhush install` detects installed agents and registers `uvx keyhush` with each, keeping other entries: Claude Code (`claude mcp add -s user`), Claude Desktop, Cursor (`~/.cursor/mcp.json`), VS Code (`code --add-mcp`), Codex (`~/.codex/config.toml`). It lists what it changed. For other agents the README shows the JSON block and points to `add-mcp`.
+- `keyhush install` detects installed agents and registers keyhush with each, keeping other entries: Claude Code (`claude mcp add -s user`, or `~/.claude.json` without the CLI), Claude Desktop (Windows, macOS), Cursor (`~/.cursor/mcp.json`), VS Code (the Copilot config `~/.copilot/mcp-config.json`, VS Code's recommended place for new servers), Codex (`~/.codex/config.toml`). It shows the plan and asks first (`--yes`, `--dry-run`, `--agent`), and `keyhush uninstall` reverses it. Agents launch the absolute path of `uvx`, since GUI apps may not inherit the shell's PATH. A config it can't parse safely (e.g. JSON with comments) is left untouched and the entry is printed to add by hand.
 - Listed in the official MCP Registry (`server.json`, `mcp-name: io.github.vasanth289/keyhush` in the README).
 - Releases: a git tag triggers GitHub Actions, which builds and publishes to PyPI with trusted publishing (no API token), then to the MCP Registry.
 
@@ -125,7 +125,7 @@ keyhush --version
 2. **Core** — round-trip dotenv/shell parser, classifier, masker, fingerprint; thorough tests. *(done)*
 3. **Read tools** — `read_file`, `list_keys`, `compare_files`; server `instructions`. *(done)*
 4. **Write tools and CLI** — `add_key`, `remove_key`, `rename_key`, `set_value`, `edit_file`, `write_example`, `request_secret`, `keyhush set`. *(done)*
-5. **Install** — `keyhush install` for the five agents above.
+5. **Install** — `keyhush install` / `uninstall` for the five agents above. *(done; Cursor's format follows community docs, as its own docs couldn't be checked)*
 6. **Release 0.1.0** — README with demo, PyPI, MCP Registry, make the repo public. When running from `uvx`, make `request_secret` return `uvx keyhush set …` instead of the cached interpreter's path.
 
 ## 10. Open questions

@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- `keyhush install` / `keyhush uninstall`: register keyhush with Claude Code, Claude Desktop, Cursor, VS Code (Copilot) and Codex, keeping their other servers.
 - Write tools: `add_key`, `remove_key`, `rename_key`, `set_value` (non-secret keys only), `edit_file` (find-and-replace on the masked view), `write_example`, and `request_secret`, which returns the command for the user to type a secret in.
 - `keyhush set KEY --file PATH`: type a secret with hidden input, or pipe it in with `--stdin`.
 - Every write is atomic, keeps the file's line endings, BOM and permissions, and is refused if it would add a secret value.

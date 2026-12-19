@@ -35,6 +35,27 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="read the value from stdin, e.g. `op read op://vault/item/field | keyhush set ...`",
     )
+    for action, text in (
+        ("install", "register keyhush with the AI agents on this machine"),
+        ("uninstall", "remove keyhush from the AI agents on this machine"),
+    ):
+        from keyhush.installer import AGENT_IDS
+
+        p = sub.add_parser(action, help=text, description=text[0].upper() + text[1:] + ".")
+        p.add_argument(
+            "--agent",
+            action="append",
+            choices=AGENT_IDS,
+            help="only this agent (repeatable); default: every agent found",
+        )
+        p.add_argument("-y", "--yes", action="store_true", help="don't ask for confirmation")
+        p.add_argument("--dry-run", action="store_true", help="show what would change")
+        if action == "install":
+            p.add_argument(
+                "--from-source",
+                metavar="DIR",
+                help="run keyhush from a local source folder (for development)",
+            )
     return parser
 
 
@@ -87,6 +108,12 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "set":
         return cmd_set(args.key, args.file, args.stdin)
+    if args.command in ("install", "uninstall"):
+        from keyhush.installer import run_command
+
+        return run_command(
+            args.command, args.agent, args.yes, args.dry_run, getattr(args, "from_source", None)
+        )
     from keyhush.server import run
 
     run()

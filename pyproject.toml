@@ -36,6 +36,11 @@ dev = [
     "ruff>=0.17.8",
 ]
 
+[tool.uv]
+# Rebuild when the source changes, not only pyproject.toml, so `uvx --from ./keyhush`
+# (used during development) always runs the current code.
+cache-keys = [{ file = "pyproject.toml" }, { file = "src/**/*.py" }]
+
 [build-system]
 requires = ["uv_build>=0.14,<0.15"]
 build-backend = "uv_build"
