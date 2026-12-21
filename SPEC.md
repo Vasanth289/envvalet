@@ -105,7 +105,7 @@ envvalet --version
 - Published to PyPI as `envvalet`; agents launch it with `uvx envvalet` (no clone, no virtualenv).
 - `envvalet install` detects installed agents and registers envvalet with each, keeping other entries: Claude Code (`claude mcp add -s user`, or `~/.claude.json` without the CLI), Claude Desktop (Windows, macOS), Cursor (`~/.cursor/mcp.json`), VS Code (the Copilot config `~/.copilot/mcp-config.json`, VS Code's recommended place for new servers), Codex (`~/.codex/config.toml`). It shows the plan and asks first (`--yes`, `--dry-run`, `--agent`), and `envvalet uninstall` reverses it. Agents launch the absolute path of `uvx`, since GUI apps may not inherit the shell's PATH. A config it can't parse safely (e.g. JSON with comments) is left untouched and the entry is printed to add by hand.
 - Listed in the official MCP Registry (`server.json`, `mcp-name: io.github.Vasanth289/envvalet` in the README).
-- Releases: a git tag triggers GitHub Actions, which builds and publishes to PyPI with trusted publishing (no API token), then to the MCP Registry.
+- Releases: merging a release branch to `main` triggers GitHub Actions, which tests, publishes to PyPI with trusted publishing (no API token) and the MCP Registry, then tags the version. See `RELEASING.md`.
 
 ## 7. Cross-platform rules
 

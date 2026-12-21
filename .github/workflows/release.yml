@@ -1,47 +1,47 @@
 name: Release
 
-# Push a tag like v0.1.0 to release. The tag must match the version in pyproject.toml and
-# server.json. Publishing uses OIDC (trusted publishing): no API tokens are stored anywhere.
+# Every merge to main is released (see RELEASING.md): the version in pyproject.toml is tested,
+# published to PyPI and the MCP Registry, then tagged. If that version is already tagged,
+# nothing is published. Publishing uses OIDC (trusted publishing): no API tokens are stored.
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      released: ${{ steps.check.outputs.released }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - name: Check the versions and changelog
+        id: check
+        shell: bash  # sets pipefail, so a failed check fails the step
+        run: uv run --no-project python scripts/check_release.py | tee -a "$GITHUB_OUTPUT"
+      - if: steps.check.outputs.released == 'true'
+        run: echo "::warning::This version is already released, so nothing is published."
+
+  test:
+    needs: check
+    if: needs.check.outputs.released == 'false'
+    uses: ./.github/workflows/ci.yml
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-      - name: Check the tag matches every version field
-        run: |
-          uv run --no-project python - <<'EOF'
-          import json, os, sys, tomllib
-          tag = os.environ["GITHUB_REF_NAME"].removeprefix("v")
-          project = tomllib.load(open("pyproject.toml", "rb"))["project"]["version"]
-          server = json.load(open("server.json"))
-          found = {"pyproject.toml": project, "server.json": server["version"]}
-          found |= {f"server.json packages[{i}]": p["version"] for i, p in enumerate(server["packages"])}
-          bad = {k: v for k, v in found.items() if v != tag}
-          if bad:
-              sys.exit(f"Tag v{tag} doesn't match: {bad}")
-          print(f"All versions are {tag}")
-          EOF
-      - name: Check CHANGELOG.md has notes for this version
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          awk -v v="$version" '
-            $0 ~ "^## \\[" v "\\]" { on = 1; next }
-            on && /^## \[/ { exit }
-            on { print }
-          ' CHANGELOG.md > notes.md
-          if ! grep -q '[^[:space:]]' notes.md; then
-            echo "::error::CHANGELOG.md has no notes under [$version]"
-            exit 1
-          fi
       - run: uv build
       - name: Smoke-test the built wheel
         run: uvx --from "$(ls dist/*.whl)" envvalet --version
@@ -64,7 +64,7 @@ jobs:
           name: dist
           path: dist/
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-      - run: uv publish --trusted-publishing always
+      - run: uv publish --trusted-publishing always --check-url https://pypi.org/simple/
 
   mcp-registry:
     needs: pypi
@@ -94,8 +94,9 @@ jobs:
           done
           exit 1
 
+  # Last, because the tag marks the version as released.
   github-release:
-    needs: pypi
+    needs: [check, pypi, mcp-registry]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -105,14 +106,10 @@ jobs:
         with:
           name: dist
           path: dist/
-      - name: Create the release with notes from CHANGELOG.md
+      - name: Tag this commit and create the release with notes from CHANGELOG.md
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.check.outputs.version }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          awk -v v="$version" '
-            $0 ~ "^## \\[" v "\\]" { on = 1; next }
-            on && /^## \[/ { exit }
-            on { print }
-          ' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file notes.md
+          python3 scripts/check_release.py --notes notes.md
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
