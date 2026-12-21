@@ -46,9 +46,14 @@ def build_parser() -> argparse.ArgumentParser:
             "--agent",
             action="append",
             choices=AGENT_IDS,
-            help="only this agent (repeatable); default: every agent found",
+            help="this agent (repeatable); default: choose from a list of the agents found",
         )
-        p.add_argument("-y", "--yes", action="store_true", help="don't ask for confirmation")
+        p.add_argument(
+            "-y",
+            "--yes",
+            action="store_true",
+            help="don't ask; without --agent, use every agent found",
+        )
         p.add_argument("--dry-run", action="store_true", help="show what would change")
         if action == "install":
             p.add_argument(
@@ -99,7 +104,11 @@ def cmd_set(key: str, file: str, from_stdin: bool) -> int:
 
     # "Replaced" only when there was a value to replace; filling an empty key is "Set".
     existed = any(a.value for a in editor.active(text, key))
-    write_atomic(path, editor.set_value(text, key, value, kind, secret=True), bom)
+    try:
+        write_atomic(path, editor.set_value(text, key, value, kind, secret=True), bom)
+    except OSError as exc:
+        print(f"envvalet: couldn't write {path}: {exc}", file=sys.stderr)
+        return 1
     verb = "Replaced" if existed else "Set"
     print(f"{verb} {key} in {path} (fingerprint {Fingerprinter()(value)}).")
     return 0

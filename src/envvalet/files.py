@@ -1,7 +1,9 @@
 """Which files envvalet handles, and reading them safely."""
 
 import os
+import shlex
 import stat
+import sys
 import tempfile
 from enum import Enum
 from pathlib import Path
@@ -75,11 +77,31 @@ def newline_of(text: str) -> str:
     return "\r\n" if "\r\n" in text else "\n"
 
 
+def _not_writable(path: Path) -> PermissionError:
+    """A PermissionError that says who owns the folder and how to look into it."""
+    folder = path.parent
+    try:
+        owner = f" (it belongs to '{folder.owner()}')"
+    except (OSError, KeyError, NotImplementedError):  # NotImplementedError: Windows
+        owner = ""
+    msg = f"no permission to create files in {folder}{owner}, so {path.name} wasn't changed."
+    if os.name == "posix":
+        msg += (
+            f" Check with: ls -lde {shlex.quote(str(folder))}"
+            if sys.platform == "darwin"
+            else f" Check with: ls -ld {shlex.quote(str(folder))}"
+        )
+    return PermissionError(msg)
+
+
 def write_atomic(path: Path, text: str, bom: bool = False) -> None:
     """Replace path's content in one step, keeping its permissions (new files get 0600)."""
     data = (b"\xef\xbb\xbf" if bom else b"") + text.encode("utf-8")
     mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o600
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".envvalet-tmp")
+    try:
+        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".envvalet-tmp")
+    except PermissionError:
+        raise _not_writable(path) from None
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)

@@ -94,7 +94,7 @@ The server sends MCP `instructions` on connect: never read `.env` and rc files d
 envvalet                     # run the MCP server on stdio (what agents launch)
 envvalet set KEY --file PATH # prompt for the value with hidden input, write it
 envvalet set KEY --file PATH --stdin   # read the value from a pipe (op read … | envvalet set …)
-envvalet install             # register the server with the agents found on this machine
+envvalet install             # register the server with the agents the user picks
 envvalet --version
 ```
 
@@ -103,9 +103,9 @@ envvalet --version
 ## 6. Install and distribution
 
 - Published to PyPI as `envvalet`; agents launch it with `uvx envvalet` (no clone, no virtualenv).
-- `envvalet install` detects installed agents and registers envvalet with each, keeping other entries: Claude Code (`claude mcp add -s user`, or `~/.claude.json` without the CLI), Claude Desktop (Windows, macOS), Cursor (`~/.cursor/mcp.json`), VS Code (the Copilot config `~/.copilot/mcp-config.json`, VS Code's recommended place for new servers), Codex (`~/.codex/config.toml`). It shows the plan and asks first (`--yes`, `--dry-run`, `--agent`), and `envvalet uninstall` reverses it. Agents launch the absolute path of `uvx`, since GUI apps may not inherit the shell's PATH. A config it can't parse safely (e.g. JSON with comments) is left untouched and the entry is printed to add by hand.
+- `envvalet install` detects installed agents and registers envvalet with each, keeping other entries: Claude Code (`claude mcp add -s user`, or `~/.claude.json` without the CLI), Claude Desktop (Windows, macOS), Cursor (`~/.cursor/mcp.json`), VS Code (the Copilot config `~/.copilot/mcp-config.json`, VS Code's recommended place for new servers), Codex (`~/.codex/config.toml`). The user picks from a checkbox list of the agents found, with nothing selected at first; `--agent` names them instead, and only `--yes` acts on all of them. `--dry-run` shows what was found, and `envvalet uninstall` reverses it. Agents launch the absolute path of `uvx`, since GUI apps may not inherit the shell's PATH. A config it can't parse safely (e.g. JSON with comments) is left untouched and the entry is printed to add by hand.
 - Listed in the official MCP Registry (`server.json`, `mcp-name: io.github.Vasanth289/envvalet` in the README).
-- Releases: a git tag triggers GitHub Actions, which builds and publishes to PyPI with trusted publishing (no API token), then to the MCP Registry.
+- Releases: merging a release branch to `main` triggers GitHub Actions, which tests, publishes to PyPI with trusted publishing (no API token) and the MCP Registry, then tags the version. See `RELEASING.md`.
 
 ## 7. Cross-platform rules
 
