@@ -4,6 +4,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-19
+
 ### Changed
 
 - Renamed from keyhush to envvalet, because another open-source secret-masking tool for Claude Code is also called keyhush. The package, command, MCP Registry name (`io.github.Vasanth289/envvalet`), GitHub repo and `ENVVALET_HOME` variable all use the new name. The fingerprint key now lives in an `envvalet` config folder, so fingerprints from keyhush won't match.

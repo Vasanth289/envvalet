@@ -30,6 +30,18 @@ jobs:
               sys.exit(f"Tag v{tag} doesn't match: {bad}")
           print(f"All versions are {tag}")
           EOF
+      - name: Check CHANGELOG.md has notes for this version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::CHANGELOG.md has no notes under [$version]"
+            exit 1
+          fi
       - run: uv build
       - name: Smoke-test the built wheel
         run: uvx --from "$(ls dist/*.whl)" envvalet --version
