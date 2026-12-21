@@ -2,13 +2,30 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: ["release/**"]
   pull_request:
+  workflow_call:  # the release workflow runs these jobs before publishing
 
 permissions:
   contents: read
 
 jobs:
+  # A pull request to main is a release, so its version must be new and have release notes.
+  release-ready:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - name: Check the version is new and has release notes
+        shell: bash  # sets pipefail, so a failed check fails the step
+        run: |
+          uv run --no-project python scripts/check_release.py | tee result.txt
+          if grep -qx released=true result.txt; then
+            echo "::error::This version is already released. Bump it in pyproject.toml and server.json."
+            exit 1
+          fi
+
   test:
     name: test (${{ matrix.os }}, py${{ matrix.python }})
     runs-on: ${{ matrix.os }}
