@@ -42,7 +42,7 @@ When your agent starts envvalet, `uvx` looks for a new version (at most every 10
 uvx envvalet@latest --version
 ```
 
-You don't need to run `install` again. To stay on one version, change `envvalet` to e.g. `envvalet==0.2.1` in the agent's MCP config.
+You don't need to run `install` again. To stay on one version, change `envvalet` to e.g. `envvalet==0.3.0` in the agent's MCP config.
 
 ## Setting a secret
 
