@@ -197,3 +197,39 @@ def test_make_example():
         "PORT=8080\n"
     )
     assert editor.make_example(text, S) == "# Database\nDB_URL=\nPK= # note\n# OLD=\nPORT=\n"
+
+
+# --- secrets hidden inside commands ------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "new",
+    [
+        "alias x=y; export API_TOKEN=hunter2",
+        "declare -x DB_PASSWORD=hunter2",
+        "alias db='mysql -u root -phunter2'",
+        "API_KEYS=(\n  hunter2\n)",
+        "# db password: hunter2",
+    ],
+)
+def test_edit_cannot_add_an_embedded_secret(new):
+    out = editor.edit_view("alias x=y\n", "alias x=y", new, RC, FP)
+    with pytest.raises(EditError, match="secret value"):
+        editor.guard("alias x=y\n", out, RC)
+
+
+def test_edit_next_to_an_embedded_secret_is_allowed():
+    text = "export A=1; export API_TOKEN=hunter2\nalias x=y\n"
+    out = editor.edit_view(text, "alias x=y", "alias x=z", RC, FP)
+    editor.guard(text, out, RC)
+    assert out == text.replace("x=y", "x=z")
+
+
+def test_example_drops_comment_with_embedded_secret():
+    assert editor.make_example("# db password: hunter2\nA=1\n", S) == "A=\n"
+
+
+def test_guard_is_no_oracle_for_part_of_a_secret():
+    old = "export API_TOKEN=hunter2\n"
+    with pytest.raises(EditError, match="secret value"):
+        editor.guard(old, old + "alias x=y; export B_TOKEN=hun\n", RC)

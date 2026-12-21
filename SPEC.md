@@ -52,7 +52,9 @@ The mask format `<masked…>` is deliberately not a valid value, and every write
 
 Allowlist (shown in clear in secret files), kept minimal: `PORT`, `HOST`, `DEBUG`, `LOG_LEVEL`, `NODE_ENV`, `ENVIRONMENT`, `TZ`. Even for these, a URL password inside the value is still masked.
 
-Secret words in key names (case-insensitive, as a whole segment between `_`): `KEY`, `APIKEY`, `TOKEN`, `SECRET`, `PASSWORD`, `PASSWD`, `PASS`, `PWD`, `PIN`, `AUTH`, `CREDENTIAL(S)`, `PRIVATE`, `SESSION`, `COOKIE`, `SALT`, `SIGNATURE`, `DSN`, `WEBHOOK`.
+Secret words in key names (case-insensitive, as a whole segment between `_`): `KEY`, `APIKEY`, `TOKEN`, `SECRET`, `PASSWORD`, `PASSWD`, `PASSPHRASE`, `PASSCODE`, `PASS`, `PWD`, `PIN`, `PAT`, `AUTH`, `CRED(S)`, `CREDENTIAL(S)`, `PRIVATE`, `SESSION`, `COOKIE`, `SALT`, `SIGNATURE`, `DSN`, `WEBHOOK`. Plurals of `KEY`, `TOKEN`, `SECRET` and `PASSWORD` count too, and camelCase names are split (`accessKey`).
+
+Text that isn't an assignment at the start of a line (commands, aliases, heredocs, comments) is scanned as well: `NAME=value` anywhere, `--name value`, `name: value`, `${NAME:-value}`, `Authorization` headers, passwords given to `curl -u`, `mysql -p`, `sshpass -p` and `redis-cli -a`, and long random strings. Values that are only references (`$TOKEN`, `$(op read …)`) are shown. In comments, `name: value` is masked only if the value has a digit, so prose stays readable.
 
 v1 formats: dotenv and POSIX-shell assignments (`export KEY=value`, `KEY=value`). Later: `.npmrc`, `.netrc`, `.pypirc`, AWS `credentials`, JSON/YAML/TOML.
 

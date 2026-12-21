@@ -9,7 +9,15 @@ import re
 from envvalet import detect
 from envvalet.files import FileKind, newline_of
 from envvalet.fingerprint import Fingerprinter
-from envvalet.masker import ALLOWLIST, MASK_MARKER, is_secret, mask, with_trailing_text
+from envvalet.masker import (
+    ALLOWLIST,
+    MASK_MARKER,
+    is_secret,
+    mask,
+    secret_spans,
+    with_continuation,
+    with_trailing_text,
+)
 from envvalet.parser import Assignment, line_start, next_line, parse
 
 KEY_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -63,11 +71,21 @@ def guard(old_text: str, new_text: str, kind: FileKind) -> None:
     Checked on the whole result, so no partial edit can slip a value in.
     """
     # Any value already in the file may move or change key; only new values are checked.
-    old_values = {with_trailing_text(old_text, a).value for a in parse(old_text).assignments}
-    for a in parse(new_text).assignments:
-        a = with_trailing_text(new_text, a)
+    old_embedded = {old_text[s:e] for s, e, _ in secret_spans(old_text)}
+    old_values = {a.value for a in _full_assignments(old_text, kind)} | old_embedded
+    for a in _full_assignments(new_text, kind):
         if a.value and is_secret(a, kind) and a.value not in old_values:
             raise EditError(f"This would set a secret value for {a.key}. {_HOW_TO_SET}")
+    # Secrets inside commands, comments and other text, e.g. `a; export TOKEN=x`.
+    for s, e, _ in secret_spans(new_text):
+        if new_text[s:e] not in old_values:
+            raise EditError(f"This would add what looks like a secret value. {_HOW_TO_SET}")
+
+
+def _full_assignments(text: str, kind: FileKind) -> list[Assignment]:
+    return [
+        with_continuation(text, with_trailing_text(text, a), kind) for a in parse(text).assignments
+    ]
 
 
 # --- quoting -------------------------------------------------------------------------
@@ -186,7 +204,7 @@ def make_example(text: str, kind: FileKind) -> str:
         cuts.append((start, next_line(text, end)))
     for start, end, _ in doc.comment_lines:
         line = text[start:end]
-        if any(True for _ in detect.find_tokens(line)) or detect.URL_PASSWORD_RE.search(line):
+        if secret_spans(line):
             cuts.append((start, next_line(text, end)))
     for start, end in sorted(cuts, reverse=True):
         text = text[:start] + text[end:]

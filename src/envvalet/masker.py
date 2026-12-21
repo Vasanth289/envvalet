@@ -4,7 +4,7 @@ Two passes:
 1. Each assignment's value is either shown, masked whole, or (for a URL with a password)
    shown with only the password masked, according to the file's policy.
 2. Everything still shown (comments, shown values, other lines) is scanned for known token
-   formats and URL passwords, which are masked wherever they appear.
+   formats, URL passwords and secrets inside commands, which are masked wherever they appear.
 
 In .env-style files, lines that aren't assignments, blank or comments are masked whole.
 """
@@ -88,6 +88,24 @@ def with_trailing_text(text: str, a: Assignment) -> Assignment:
     return replace(a, value=a.value + trailing, end=a.end + len(trailing), quote="'")
 
 
+def with_continuation(text: str, a: Assignment, kind: FileKind) -> Assignment:
+    """In shell files an unquoted value can go on over more lines: KEY=( ... ) or a
+    backslash at the end of the line. Include all of it."""
+    if kind is not FileKind.SHELL_RC or a.quote or a.commented:
+        return a
+    end = a.end
+    if a.value.startswith("(") and ")" not in a.value:
+        close = text.find(")", end)
+        end = len(text) if close == -1 else close + 1
+    else:
+        while text[a.start : end].endswith("\\") and end < len(text):
+            nl = text.find("\n", text.find("\n", end) + 1)
+            end = len(text) if nl == -1 else nl
+            if text[end - 1] == "\r":
+                end -= 1
+    return a if end == a.end else replace(a, value=text[a.start : end], end=end)
+
+
 def _trailing_text(text: str, pos: int) -> str:
     """Non-comment text between pos and the end of its line ("" if none)."""
     nl = text.find("\n", pos)
@@ -96,23 +114,30 @@ def _trailing_text(text: str, pos: int) -> str:
     return "" if not stripped or stripped.startswith("#") else rest
 
 
+def secret_spans(text: str) -> list[tuple[int, int, str | None]]:
+    """(start, end, type) of every secret in free text, in order and without overlaps."""
+    found: list[tuple[int, int, str | None]] = list(detect.find_tokens(text))
+    found += [(*m.span("pw"), None) for m in detect.URL_PASSWORD_RE.finditer(text)]
+    found += [(s, e, None) for s, e in detect.find_embedded(text)]
+    spans: list[tuple[int, int, str | None]] = []
+    for s, e, type_ in sorted(found, key=lambda f: f[:2]):
+        if spans and s < spans[-1][1]:  # overlap: mask everything either one covers
+            s0, e0, type0 = spans[-1]
+            spans[-1] = (s0, max(e, e0), type0 or type_)
+        else:
+            spans.append((s, e, type_))
+    return spans
+
+
 def _scan_shown_text(text: str, base: int, fp: Fingerprinter) -> list[Segment]:
-    """Split shown text into segments, masking known tokens and URL passwords in it.
+    """Split shown text into segments, masking the secrets found in it.
 
     base is text's offset in the original document.
     """
-    spans: list[tuple[int, int, str]] = [
-        (s, e, mask_token(fp(text[s:e]), t)) for s, e, t in detect.find_tokens(text)
-    ]
-    for m in detect.URL_PASSWORD_RE.finditer(text):
-        s, e = m.span("pw")
-        if not any(s < ee and e > ss for ss, ee, _ in spans):
-            spans.append((s, e, mask_token(fp(text[s:e]))))
     segments: list[Segment] = []
     last = 0
-    for s, e, rep in sorted(spans):
-        if s < last:  # overlapping matches: the earlier one already covers it
-            continue
+    for s, e, type_ in secret_spans(text):
+        rep = mask_token(fp(text[s:e]), type_)
         if s > last:
             segments.append(Segment(base + last, base + s, text[last:s], masked=False))
         segments.append(Segment(base + s, base + e, rep, masked=True))
@@ -129,7 +154,7 @@ def mask(doc: Document, kind: FileKind, fp: Fingerprinter) -> MaskResult:
     keys: list[KeyInfo] = []
 
     for a in doc.assignments:
-        a = with_trailing_text(text, a)
+        a = with_continuation(text, with_trailing_text(text, a), kind)
         if a.value == "":
             keys.append(KeyInfo(a.key, a.line, "empty", None, None, a.commented))
             continue
@@ -159,6 +184,10 @@ def mask(doc: Document, kind: FileKind, fp: Fingerprinter) -> MaskResult:
     segments: list[Segment] = []
     last = 0
     for start, end, rep in sorted(replacements):
+        if start < last:  # inside a value that spans several lines
+            if end <= last:
+                continue
+            start = last
         segments += _scan_shown_text(text[last:start], last, fp)
         segments.append(Segment(start, end, rep, masked=True))
         last = end

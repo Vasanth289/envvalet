@@ -1,4 +1,5 @@
 import re
+import time
 
 import pytest
 
@@ -187,3 +188,104 @@ def test_machine_key_created_once(tmp_path, monkeypatch):
     assert Fingerprinter()("value") == first
     if fingerprint.os.name == "posix":
         assert key_file.stat().st_mode & 0o777 == 0o600
+
+
+# --- secrets that aren't at the start of a line ------------------------------------------
+
+EMBEDDED = [
+    "export A=1; export API_TOKEN={}",
+    "export EDITOR=vim API_TOKEN={}",
+    "if true; then export DB_PASSWORD={}; fi",
+    "declare -x API_TOKEN={}",
+    "typeset -x DB_PASSWORD='{}'",
+    'readonly DB_PASSWORD="{}"',
+    "API_TOKEN+={}",
+    'declare -x DB_PASSWORD="line1\n{}"',
+    "alias api='curl -H \"Authorization: Bearer {}\" https://x.io'",
+    "alias api='curl -H \"Authorization: Basic {}\" https://x.io'",
+    "alias api='curl -H \"X-Api-Key: {}\" https://x.io'",
+    "alias api='curl -u admin:{} https://x.io'",
+    "alias db='mysql -u root -p{}'",
+    "alias db='PGPASSWORD={} psql'",
+    "alias t='tool --password {} run'",
+    "alias t='tool --api-key={} run'",
+    "alias s='sshpass -p {} ssh host'",
+    "cat <<X\npassword: {}\nX",
+    'cat <<X\n{{"password": "{}"}}\nX',
+    'echo "{{\\"password\\": \\"{}\\"}}"',
+    "API_KEYS=({} other)",
+    "API_KEYS=(\n  {}\n  other\n)",
+    "declare -a API_KEYS=(\n  {}\n)",
+    "API_KEY=abc\\\n{}\\\ndef",
+    "API_KEYS={}",
+    "GITHUB_PAT={}",
+    "MY_PASSPHRASE={}",
+    "accessKey={}",
+    'echo "${{API_TOKEN:-{}}}"',
+    "# db password: {}",
+]
+
+
+@pytest.mark.parametrize("kind", list(FileKind))
+@pytest.mark.parametrize("template", EMBEDDED)
+def test_embedded_secret_is_masked(template, kind):
+    for nl in ("\n", "\r\n"):
+        text = (template.format("hunter2") + "\nexport EDITOR=vim\n").replace("\n", nl)
+        out = run(text, kind).text
+        assert "hunter2" not in out
+        if kind is FileKind.SHELL_RC:
+            assert out.endswith(f"{nl}export EDITOR=vim{nl}")
+
+
+def test_embedded_secret_after_allowlisted_key_is_masked():
+    assert "hunter2" not in run("PORT=80; export DB_PASSWORD=hunter2\n", FileKind.SECRETS).text
+
+
+def test_unknown_token_in_a_command_is_masked():
+    token = fakes.rand(32) + "a1B"
+    assert token not in run(f"alias d='deploy {token}'\n", FileKind.SHELL_RC).text
+
+
+def test_embedded_fingerprint_matches_plain_assignment():
+    out = run("DB_PASSWORD=hunter2\ndeclare -x DB_PASSWORD='hunter2'\n", FileKind.SHELL_RC).text
+    assert out.count(f"<masked fp:{FP('hunter2')}>") == 2
+
+
+def test_ordinary_shell_rc_is_shown_unchanged():
+    text = r"""# API key: ask the platform team
+export PATH="$HOME/.nvm/versions/node/v18.2.0/bin:/opt/homebrew/opt/python@3.11/bin:$PATH"
+export NVM_DIR="$([ -z "${XDG_CONFIG_HOME-}" ] && printf %s "${HOME}/.nvm")"
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # loads nvm
+eval "$(ssh-agent -s)"; bindkey '^R' history-incremental-search-backward
+plugins=(
+  git
+  zsh-syntax-highlighting
+)
+zstyle ':completion:*:*:kill:*' menu yes select
+alias api='curl -H "Authorization: Bearer $API_TOKEN" https://api.example.com/v1/items'
+alias dk='docker run -u 1000:1000 -p 8080:80 -v $PWD:/app node:18-bullseye-slim'
+if [ "$TERM" == "xterm" ]; then export COLORTERM=truecolor; fi
+source /usr/local/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+export LESS='-R --mouse'; export PAGER=less
+deploy() { local token="$1"; DB_PASSWORD="$(op read op://v/i/f)" run "$@"; }
+PS1='\u@\h:\w\$ '
+"""
+    assert run(text, FileKind.SHELL_RC).text == text
+
+
+def test_segments_cover_the_text_exactly():
+    for template in EMBEDDED:
+        text = template.format("hunter2") + "\n"
+        pos = 0
+        for seg in run(text, FileKind.SHELL_RC).segments:
+            assert seg.start == pos
+            assert seg.masked or seg.text == text[seg.start : seg.end]
+            pos = seg.end
+        assert pos == len(text)
+
+
+@pytest.mark.parametrize("unit", ["a", "a-", "mysql-", "curl -u ", "KEY=(", 'a_key="'])
+def test_masking_stays_fast_on_odd_input(unit):
+    start = time.perf_counter()
+    run(": " + unit * (20_000 // len(unit)), FileKind.SHELL_RC)
+    assert time.perf_counter() - start < 5

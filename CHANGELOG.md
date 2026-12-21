@@ -4,6 +4,16 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Security
+
+- Shell rc files: secrets that aren't in a plain `KEY=value` at the start of a line are now masked. This covers a second assignment on a line, assignments inside commands, `declare`/`typeset`/`readonly`, `+=`, arrays and continued lines, passwords and auth headers in aliases, `${KEY:-value}`, and `name: value` text such as heredocs. Agents can't write secrets in these forms either.
+- More key names count as secret: `KEYS`, `TOKENS`, `SECRETS`, `PASSWORDS`, `PAT`, `PASSPHRASE`, `PASSCODE`, `CRED(S)`, and camelCase names such as `accessKey`.
+- Comments such as `# db password: hunter2` are masked when the value contains a digit.
+
+### Fixed
+
+- Masking no longer slows to a crawl on very long unbroken lines.
+
 ## [0.2.0] - 2026-12-19
 
 ### Changed
