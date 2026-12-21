@@ -60,3 +60,22 @@ jobs:
       - name: Run the built wheel with uvx
         shell: bash
         run: uvx --from "$(ls dist/*.whl)" envvalet --version
+
+  # The one check that branch protection on main requires: green only if every job above is.
+  # Add new jobs to `needs`. Runs without a pull request use another name, because they skip
+  # release-ready and must not count as the pull request's result.
+  ci-passed:
+    name: ${{ github.event_name == 'pull_request' && 'CI passed' || 'CI summary' }}
+    if: always()
+    needs: [release-ready, test, install]
+    runs-on: ubuntu-latest
+    env:
+      TEST: ${{ needs.test.result }}
+      INSTALL: ${{ needs.install.result }}
+      READY: ${{ needs.release-ready.result }}
+      READY_REQUIRED: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}
+    steps:
+      - run: |
+          echo "test=$TEST install=$INSTALL release-ready=$READY (required: $READY_REQUIRED)"
+          [ "$TEST" = success ] && [ "$INSTALL" = success ] || exit 1
+          [ "$READY" = success ] || { [ "$READY_REQUIRED" = false ] && [ "$READY" = skipped ]; }

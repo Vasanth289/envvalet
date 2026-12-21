@@ -11,7 +11,7 @@ fix/shared-line ──────┘
 1. **Start a version.** Create `release/X.Y.Z` from `main`. Set the version in `pyproject.toml` and `server.json` (two places), and add a `## [X.Y.Z]` section to `CHANGELOG.md`.
 2. **Work on feature branches.** Create `feature/<name>` or `fix/<name>` from the release branch, add a changelog line, and merge it back with a pull request once CI passes.
 3. **Test the release branch.** Try the real thing, not only the tests: `uvx --from . envvalet --version`, or `uvx envvalet install --from-source .` to use it in an agent.
-4. **Release.** Set the date in `CHANGELOG.md`, then open a pull request from `release/X.Y.Z` to `main`. CI checks that the version is new and has notes. Merging it publishes the release.
+4. **Release.** Set the date in `CHANGELOG.md`, then open a pull request from `release/X.Y.Z` to `main`. CI checks that the version is new and has notes. GitHub allows the merge only when the `CI passed` check is green, which needs every test and install job on Windows, macOS and Linux to pass. Merging it publishes the release.
 
 ## Choosing the version
 
