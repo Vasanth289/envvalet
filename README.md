@@ -26,12 +26,23 @@ Works with any MCP-capable agent (Claude Code, Cursor, VS Code, Codex, Claude De
 You need [uv](https://docs.astral.sh/uv/). Then register envvalet with the agents on your machine:
 
 ```sh
-uvx envvalet install            # finds your agents, shows the plan, asks before changing anything
-uvx envvalet install --dry-run  # only show what would change
-uvx envvalet uninstall          # remove it again
+uvx envvalet install                 # finds your agents and lets you pick which ones to use
+uvx envvalet install --agent cursor  # skip the list and name the agent
+uvx envvalet install --dry-run       # only show which agents were found
+uvx envvalet uninstall               # pick which agents to remove it from
 ```
 
 Supported: Claude Code, Claude Desktop, Cursor, VS Code (Copilot) and Codex. Restart the agent afterwards. For any other MCP client, add a stdio server that runs `uvx envvalet`.
+
+## Updating
+
+When your agent starts envvalet, `uvx` looks for a new version (at most every 10 minutes). So restarting the agent is normally enough. To get the latest version right away, run this and then restart the agent:
+
+```sh
+uvx envvalet@latest --version
+```
+
+You don't need to run `install` again. To stay on one version, change `envvalet` to e.g. `envvalet==0.2.1` in the agent's MCP config.
 
 ## Setting a secret
 

@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from envvalet.files import write_atomic
+from envvalet.picker import pick
 
 NAME = "envvalet"
 
@@ -293,7 +294,12 @@ def run_command(
     env: Env | None = None,
     ask: Callable[[str], str] = input,
     out: Callable[[str], None] = print,
+    choose: Callable[[str, list[str]], list[int] | None] | None = None,
 ) -> int:
+    """choose shows the agents and returns the picked positions; by default a checkbox list
+    in the terminal."""
+    if choose is None and sys.stdin.isatty():
+        choose = pick
     env = env or Env(home=Path.home())
     agents = select(env, ids)
     if not agents:
@@ -307,6 +313,23 @@ def run_command(
         out("Warning: uvx isn't on PATH. Install uv first: https://docs.astral.sh/uv/")
 
     verb = "Register envvalet with" if installing else "Remove envvalet from"
+    # Never act on every agent found unless the user asks for that with --yes.
+    if not ids and not yes and not dry_run:
+        if choose is None:
+            out(
+                "envvalet: no terminal to choose in. Name the agents with --agent "
+                f"({', '.join(a.id for a in agents)}) and add --yes, or use --yes for all of them."
+            )
+            return 2
+        picked = choose(
+            f"{verb} which agents?", [f"{a.name:<18} {a.config(env) or ''}" for a in agents]
+        )
+        if not picked:
+            out("Nothing selected, nothing changed.")
+            return 1
+        agents = [agents[i] for i in picked]
+        yes = True  # picking them was the confirmation
+
     out(f"{verb}:")
     for a in agents:
         cfg = a.config(env)

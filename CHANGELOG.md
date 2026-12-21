@@ -20,6 +20,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Changed
 
+- `envvalet install` and `uninstall` now let you pick the agents from a checkbox list, with nothing selected at first, instead of using every agent found. `--yes` still means all of them.
 - Releases start when a release branch is merged to `main`, not from a tag. See `RELEASING.md`.
 
 ## [0.2.0] - 2026-12-19

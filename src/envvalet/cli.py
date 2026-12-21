@@ -46,9 +46,14 @@ def build_parser() -> argparse.ArgumentParser:
             "--agent",
             action="append",
             choices=AGENT_IDS,
-            help="only this agent (repeatable); default: every agent found",
+            help="this agent (repeatable); default: choose from a list of the agents found",
         )
-        p.add_argument("-y", "--yes", action="store_true", help="don't ask for confirmation")
+        p.add_argument(
+            "-y",
+            "--yes",
+            action="store_true",
+            help="don't ask; without --agent, use every agent found",
+        )
         p.add_argument("--dry-run", action="store_true", help="show what would change")
         if action == "install":
             p.add_argument(
