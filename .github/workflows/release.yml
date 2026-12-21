@@ -113,3 +113,31 @@ jobs:
         run: |
           python3 scripts/check_release.py --notes notes.md
           gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
+
+  # Release branches are kept. A feature or fix branch goes only if its pull request was
+  # merged and nothing was added to it since, so unfinished work is never deleted.
+  delete-merged-branches:
+    needs: github-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Delete feature and fix branches that are in this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git for-each-ref --format='%(objectname) %(refname:lstrip=3)' \
+            refs/remotes/origin/feature refs/remotes/origin/fix |
+          while read -r sha branch; do
+            merged=$(gh pr list --state merged --head "$branch" --json headRefOid --jq '.[].headRefOid')
+            if git merge-base --is-ancestor "$sha" "$GITHUB_SHA" && grep -qx "$sha" <<< "$merged"; then
+              # Deletes only if the branch still points at the commit checked above.
+              git push --force-with-lease="$branch:$sha" origin ":refs/heads/$branch"
+            else
+              echo "Keeping $branch: not merged, or changed since"
+            fi
+          done

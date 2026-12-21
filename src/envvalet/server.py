@@ -86,12 +86,19 @@ def _open_for_edit(path: str, create: bool = False) -> tuple[Path, FileKind, str
     return p, kind, text, bom
 
 
+def _write(p: Path, text: str, bom: bool = False) -> None:
+    try:
+        write_atomic(p, text, bom)
+    except OSError as exc:
+        raise ToolError(f"Couldn't write {p}: {exc}") from None
+
+
 def _save(p: Path, kind: FileKind, old: str, new: str, bom: bool) -> None:
     try:
         editor.guard(old, new, kind)
     except EditError as exc:
         raise ToolError(str(exc)) from None
-    write_atomic(p, new, bom)
+    _write(p, new, bom)
 
 
 def _quote_arg(arg: str) -> str:
@@ -305,7 +312,7 @@ def create_server(fp: Fingerprinter | None = None) -> MCPServer:
             raise ToolError("The output can't be the file itself.")
         if out.exists() and not overwrite:
             raise ToolError(f"{out} already exists. Pass overwrite=true to replace it.")
-        write_atomic(out, editor.make_example(text, kind))
+        _write(out, editor.make_example(text, kind))
         return f"Wrote {out}."
 
     @tool(_READ_ONLY)

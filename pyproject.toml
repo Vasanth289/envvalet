@@ -1,6 +1,6 @@
 [project]
 name = "envvalet"
-version = "0.2.1"
+version = "0.3.0"
 description = "Agent secrets masking: MCP server that hides API keys and secrets in .env files and dotfiles from AI agents (Claude Code, Cursor, Codex)."
 readme = "README.md"
 license = "MIT"

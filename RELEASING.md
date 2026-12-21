@@ -13,6 +13,8 @@ fix/shared-line ──────┘
 3. **Test the release branch.** Try the real thing, not only the tests: `uvx --from . envvalet --version`, or `uvx envvalet install --from-source .` to use it in an agent.
 4. **Release.** Set the date in `CHANGELOG.md`, then open a pull request from `release/X.Y.Z` to `main`. CI checks that the version is new and has notes. GitHub allows the merge only when the `CI passed` check is green, which needs every test and install job on Windows, macOS and Linux to pass. Merging it publishes the release.
 
+After a successful release, the workflow deletes the `feature/` and `fix/` branches that were merged into it. Release branches are kept. Clean up local copies with `git fetch --prune` and `git branch -d <name>`.
+
 ## Choosing the version
 
 - **Patch** (0.2.1): fixes only.
