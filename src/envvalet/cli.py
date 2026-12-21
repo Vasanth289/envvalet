@@ -80,6 +80,7 @@ def cmd_set(key: str, file: str, from_stdin: bool) -> int:
         kind = classify(path)
         editor.check_key(key)
         text, bom = read_document(path) if path.exists() else ("", False)
+        editor.check_replaceable(text, key, kind)  # before asking for the value
     except (UnsupportedFileError, editor.EditError, ValueError) as exc:
         print(f"envvalet: {exc}", file=sys.stderr)
         return 2

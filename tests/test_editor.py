@@ -56,15 +56,15 @@ def test_add_key_allowed_when_only_commented_out():
 
 def test_remove_key_including_multiline_value_and_trailing_comment():
     text = 'A=1\nPK="line1\nline2" # note\nB=2\n'
-    out, n = editor.remove_key(text, "PK")
+    out, n = editor.remove_key(text, "PK", S)
     assert (out, n) == ("A=1\nB=2\n", 1)
 
 
 def test_remove_key_errors():
     with pytest.raises(EditError, match="isn't in the file"):
-        editor.remove_key("A=1\n", "B")
+        editor.remove_key("A=1\n", "B", S)
     with pytest.raises(EditError, match="commented out"):
-        editor.remove_key("# B=1\n", "B")
+        editor.remove_key("# B=1\n", "B", S)
 
 
 def test_rename_key_keeps_value_bytes():
@@ -233,3 +233,51 @@ def test_guard_is_no_oracle_for_part_of_a_secret():
     old = "export API_TOKEN=hunter2\n"
     with pytest.raises(EditError, match="secret value"):
         editor.guard(old, old + "alias x=y; export B_TOKEN=hun\n", RC)
+
+
+# --- lines that hold more than one thing --------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "kind"),
+    [
+        ("export A=1; export API_TOKEN=abc\n", RC),
+        ("export A='1'; export API_TOKEN=abc\n", RC),
+        ("export A=1 API_TOKEN=abc\n", RC),
+        ("A=1 && echo hi\r\n", RC),
+        ("A=(\n  one\n  two\n)\n", RC),
+        ("A=one\\\ntwo\n", RC),
+        ("A=$(cat <<X\nhi\nX\n)\n", RC),
+        ("export A=1; export API_TOKEN=abc\n", S),
+        ("export A='1'; export API_TOKEN=abc\n", S),
+    ],
+)
+def test_edits_that_would_delete_something_else_are_refused(text, kind):
+    with pytest.raises(EditError, match="Nothing was changed"):
+        editor.remove_key(text, "A", kind)
+    with pytest.raises(EditError, match="Nothing was changed"):
+        editor.set_value(text, "A", "2", kind, secret=True)
+
+
+@pytest.mark.parametrize(
+    ("value", "kind"),
+    [
+        ("1", RC),
+        ("1 # note; export B=2", RC),
+        ("'a; b'c", RC),
+        ("$(op read op://v/i/f)", RC),
+        ('"$(op read "op://my vault/i/f")"', RC),
+        ("${B:-x y}", RC),
+        ("`date +%s; true`", RC),
+        ("(one two)", RC),
+        ('"line1\nline2"', RC),
+        ("a\\ b", RC),
+        ("Server=db;User=me;Password=x y", S),
+        ("host=db password=x", S),
+        ("'a; export B=1'", S),
+    ],
+)
+def test_ordinary_values_can_still_be_replaced(value, kind):
+    text = f"X=1\nA={value}\nY=2\n"
+    assert editor.remove_key(text, "A", kind) == ("X=1\nY=2\n", 1)
+    assert "\nA=2" in editor.set_value(text, "A", "2", kind, secret=True)

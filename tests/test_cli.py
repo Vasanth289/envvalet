@@ -1,6 +1,9 @@
 import subprocess
 import sys
 
+import pytest
+
+from envvalet.cli import main
 from envvalet.parser import parse
 from tests import fakes
 
@@ -76,3 +79,13 @@ def test_set_on_empty_key_says_set(tmp_path):
     assert r.returncode == 0
     assert r.stdout.startswith("Set A in ")
     assert env_file.read_text(encoding="utf-8") == "A=v\n"
+
+
+def test_set_refuses_a_shared_line_before_asking(tmp_path, monkeypatch, capsys):
+    f = tmp_path / ".zshrc"
+    original = "export A=1; export API_TOKEN=abc\n"
+    f.write_text(original, encoding="utf-8", newline="\n")
+    monkeypatch.setattr("envvalet.cli._read_value", lambda *a: pytest.fail("asked for the value"))
+    assert main(["set", "A", "--file", str(f)]) == 2
+    assert "Nothing was changed" in capsys.readouterr().err
+    assert f.read_text(encoding="utf-8") == original

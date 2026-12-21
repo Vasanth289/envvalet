@@ -18,7 +18,7 @@ from envvalet.masker import (
     with_continuation,
     with_trailing_text,
 )
-from envvalet.parser import Assignment, line_start, next_line, parse
+from envvalet.parser import Assignment, line_start, next_line, parse, shell_word_end
 
 KEY_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _BARE_VALUE = re.compile(r"[A-Za-z0-9_./:@%+,=\-]+")
@@ -47,6 +47,30 @@ def _require(text: str, key: str) -> list[Assignment]:
             raise EditError(f"{key} is only present commented out.")
         raise EditError(f"{key} isn't in the file.")
     return found
+
+
+# In a .env file ";" can be part of a value (Server=x;Password=y), so only a second
+# declaration counts as something else on the line.
+_CHAINED = re.compile(r"[;&|][ \t]*(?:export|declare|typeset|readonly)[ \t]")
+
+
+def check_replaceable(text: str, key: str, kind: FileKind) -> None:
+    """Refuse to replace or remove key's value when that would damage something else: other
+    code on the same line, or the rest of a value that goes on over more lines."""
+    for a in active(text, key):
+        end = with_trailing_text(text, a).end
+        if kind is FileKind.SHELL_RC:
+            word_end = shell_word_end(text, a.start)
+            rest = text[word_end:end].strip()
+            shared = word_end > end or (rest and not rest.startswith("#"))
+        else:
+            shared = _CHAINED.search(text, a.end if a.quote else a.start, end)
+        if shared:
+            raise EditError(
+                f"Line {a.line} holds more than {key}'s value, or its value goes on over more "
+                "lines, so changing it here could delete something else. Nothing was changed. "
+                f"Ask the user to put {key} on a line of its own in their editor first."
+            )
 
 
 def _check_shown_text(new_text: str, what: str) -> None:
@@ -138,9 +162,10 @@ def add_key(
     return text + block
 
 
-def remove_key(text: str, key: str) -> tuple[str, int]:
+def remove_key(text: str, key: str, kind: FileKind) -> tuple[str, int]:
     """Remove every active assignment of key, including multi-line values."""
     found = _require(text, key)
+    check_replaceable(text, key, kind)
     for a in reversed(found):
         a = with_trailing_text(text, a)
         text = text[: line_start(text, a.key_start)] + text[next_line(text, a.end) :]
@@ -183,6 +208,7 @@ def set_value(text: str, key: str, value: str, kind: FileKind, *, secret: bool =
         prefix = "export " if kind is FileKind.SHELL_RC else ""
         lead = nl if text and not text.endswith("\n") else ""
         return f"{text}{lead}{prefix}{key}={quoted}{nl}"
+    check_replaceable(text, key, kind)
     for a in reversed(found):
         a = with_trailing_text(text, a)
         text = text[: a.start] + quoted + text[a.end :]

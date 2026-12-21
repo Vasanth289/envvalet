@@ -64,6 +64,34 @@ def next_line(text: str, pos: int) -> int:
     return len(text) if nl == -1 else nl + 1
 
 
+def shell_word_end(text: str, pos: int, closer: str = "") -> int:
+    """Offset where the shell word starting at pos ends, following quotes, $(...), ${...},
+    backticks and (arrays). With closer, the offset just after that closing character."""
+    i = pos
+    while i < len(text):
+        c = text[i]
+        if c == closer:
+            return i + 1
+        if c == "\\":
+            i += 3 if text.startswith("\r\n", i + 1) else 2
+        elif c == "'" and closer != '"':
+            close = text.find("'", i + 1)
+            i = len(text) if close == -1 else close + 1
+        elif c in '"`' and closer != "`":
+            i = shell_word_end(text, i + 1, c)
+        elif text.startswith("${", i):
+            i = shell_word_end(text, i + 2, "}")
+        elif text.startswith("$(", i):
+            i = shell_word_end(text, i + 2, ")")
+        elif c == "(" and closer != '"' and (closer or i == pos):
+            i = shell_word_end(text, i + 1, ")")
+        elif not closer and c in " \t\r\n;&|<>()":
+            return i
+        else:
+            i += 1
+    return len(text)
+
+
 def _parse_value(text: str, p: int, single_line: bool) -> tuple[str, int, str]:
     """Parse a value starting at p. Returns (value, end offset, quote char)."""
     eol = _line_end(text, p)

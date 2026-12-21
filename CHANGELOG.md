@@ -12,6 +12,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- Removing or setting a key no longer deletes other code on the same line, such as `API_TOKEN` in `export A=1; export API_TOKEN=...`, or breaks a value that goes on over more lines. envvalet refuses the edit and says why.
 - Masking no longer slows to a crawl on very long unbroken lines.
 
 ## [0.2.0] - 2026-12-19

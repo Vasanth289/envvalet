@@ -83,6 +83,7 @@ The server sends MCP `instructions` on connect: never read `.env` and rc files d
 
 - **Byte-preserving.** The parser keeps each line's original text. Only the lines an operation touches change; line endings (LF/CRLF), BOM, quoting, comments and trailing newline are kept.
 - **Atomic.** Write to a temp file in the same folder, then `os.replace`. Keep the original file's permissions.
+- **Nothing else on the line is lost.** `remove_key`, `set_value` and `envvalet set` refuse to touch a line that holds other code, or an unquoted value that goes on over more lines.
 - **Guards.** Refuse any value or comment containing `<masked`. Refuse invalid key names (`^[A-Za-z_][A-Za-z0-9_]*$`). Refuse duplicates on add.
 - **No value ever travels through the model** except allowlisted ones in `set_value`.
 - **One guard on every result.** After any tool edit, the whole file is parsed again; the write is refused if any assignment the policy treats as secret holds a value the file didn't already contain. This catches partial edits (e.g. replacing just `NEW_KEY=` with `NEW_KEY=hunter2`).

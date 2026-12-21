@@ -227,7 +227,7 @@ def create_server(fp: Fingerprinter | None = None) -> MCPServer:
         the key are left alone.
         """
         p, kind, text, bom = _open_for_edit(path)
-        new, n = edit(lambda: editor.remove_key(text, key))
+        new, n = edit(lambda: editor.remove_key(text, key, kind))
         _save(p, kind, text, new, bom)
         return f"Removed {key} from {p}" + (f" ({n} occurrences)." if n > 1 else ".")
 
