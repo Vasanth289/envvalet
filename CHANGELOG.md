@@ -14,8 +14,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- When a config or secrets folder isn't writable, `envvalet install`, `envvalet set` and the tools now say which folder it is, who owns it and how to check, instead of showing `[Errno 13]` and a temporary file name.
 - Removing or setting a key no longer deletes other code on the same line, such as `API_TOKEN` in `export A=1; export API_TOKEN=...`, or breaks a value that goes on over more lines. envvalet refuses the edit and says why.
 - Masking no longer slows to a crawl on very long unbroken lines.
+
+### Changed
+
+- Releases start when a release branch is merged to `main`, not from a tag. See `RELEASING.md`.
 
 ## [0.2.0] - 2026-12-19
 

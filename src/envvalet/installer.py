@@ -332,7 +332,11 @@ def run_command(
             failed += 1
             out(f"  {a.name:<18} FAILED: {exc}")
             if installing:
-                out("    Add this by hand instead:")
+                if isinstance(exc, PermissionError):
+                    out(f"    Once that's fixed, run: uvx {NAME} install --agent {a.id}")
+                    out("    Or add this by hand, if you can edit the file:")
+                else:
+                    out("    Add this by hand instead:")
                 out("\n".join("      " + line for line in a.manual(launch).splitlines()))
     if installing and failed < len(agents):
         out("Restart the agents (or reload their MCP servers) to pick up the change.")

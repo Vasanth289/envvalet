@@ -99,7 +99,11 @@ def cmd_set(key: str, file: str, from_stdin: bool) -> int:
 
     # "Replaced" only when there was a value to replace; filling an empty key is "Set".
     existed = any(a.value for a in editor.active(text, key))
-    write_atomic(path, editor.set_value(text, key, value, kind, secret=True), bom)
+    try:
+        write_atomic(path, editor.set_value(text, key, value, kind, secret=True), bom)
+    except OSError as exc:
+        print(f"envvalet: couldn't write {path}: {exc}", file=sys.stderr)
+        return 1
     verb = "Replaced" if existed else "Set"
     print(f"{verb} {key} in {path} (fingerprint {Fingerprinter()(value)}).")
     return 0
