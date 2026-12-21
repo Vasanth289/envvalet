@@ -4,6 +4,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-21
+
 ### Security
 
 - Shell rc files: secrets that aren't in a plain `KEY=value` at the start of a line are now masked. This covers a second assignment on a line, assignments inside commands, `declare`/`typeset`/`readonly`, `+=`, arrays and continued lines, passwords and auth headers in aliases, `${KEY:-value}`, and `name: value` text such as heredocs. Agents can't write secrets in these forms either.
